@@ -7,6 +7,10 @@ export const schoolOfferSlugs = [
   "met-admission",
   "met-school-pro",
 ] as const;
+
+export function isSchoolOffer(slug: string) {
+  return schoolOfferSlugs.some((featured) => featured === slug);
+}
 export const voteOffer: Product = {
   id: "service-met-vote",
   slug: "met-vote",
@@ -33,4 +37,11 @@ export function schoolOffers(products: Product[]) {
     if (product) return [product];
     return slug === voteOffer.slug ? [voteOffer] : [];
   });
+}
+
+export function schoolCatalog(products: Product[]) {
+  return [
+    ...schoolOffers(products),
+    ...products.filter(({ slug }) => !isSchoolOffer(slug)),
+  ];
 }

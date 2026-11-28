@@ -1,10 +1,13 @@
 import type { MetadataRoute } from "next";
-import { schoolOfferSlugs } from "@/lib/school-offers";
+import catalog from "@/lib/catalog.json";
+import { catalogHref } from "@/lib/marketplace";
+import { schoolCatalog } from "@/lib/school-offers";
 
 export default function sitemap(): MetadataRoute.Sitemap {
   const pages = [
     "",
     "/products",
+    catalogHref,
     "/categories",
     "/demo",
     "/contact",
@@ -15,7 +18,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
   ];
   return [
     ...pages,
-    ...schoolOfferSlugs.flatMap((slug) => [
+    ...schoolCatalog(catalog).flatMap(({ slug }) => [
       `/products/${slug}`,
       `/demo/${slug}`,
     ]),

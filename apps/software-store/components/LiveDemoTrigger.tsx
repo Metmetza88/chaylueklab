@@ -3,6 +3,7 @@
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { Play } from "lucide-react";
+import { isSchoolOffer } from "@/lib/school-offers";
 import { useId, useRef, useState } from "react";
 import LiveDemoBanner from "./LiveDemoBanner";
 import { DialogTitle } from "./StoreDialogs";
@@ -55,7 +56,10 @@ export default function LiveDemoTrigger({
           setOpen(true);
         }}
       >
-        <Play size={15} aria-hidden="true" /> ทดลองใช้ตัวจริง (Live Demo)
+        <Play size={15} aria-hidden="true" />
+        {isSchoolOffer(slug)
+          ? "ทดลองใช้ตัวจริง (Live Demo)"
+          : "เปิดแดชบอร์ดทดลอง"}
       </button>
       <dialog
         className="market-dialog live-demo-modal"

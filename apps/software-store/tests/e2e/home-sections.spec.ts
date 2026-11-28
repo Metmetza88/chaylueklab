@@ -31,8 +31,7 @@ test("home counters start on view and respect reduced motion", async ({
   ).toContain("animating");
   const values = stats.locator('dd > span[aria-hidden="true"]');
   const totals = await values.allTextContents();
-  expect(Number(totals[0].replaceAll(",", ""))).toBeGreaterThan(0);
-  expect(totals.slice(1)).toEqual(["5", "2"]);
+  expect(totals).toEqual(["16", "16", "2"]);
 
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.reload();

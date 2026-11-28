@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { useRef, useState, type FormEvent } from "react";
 import {
+  catalogHref,
   matchesProduct,
   quoteHref,
   sportSlug,
@@ -193,7 +194,7 @@ export default function MarketplaceDock({
 
   const shortcuts = [
     { href: "/", label: "หน้าแรก", icon: Home },
-    { href: "/products", label: "ระบบทั้งหมด", icon: Grid2X2 },
+    { href: catalogHref, label: "ระบบทั้งหมด", icon: Grid2X2 },
     { href: quote, label: "ขอใบเสนอราคา", icon: ClipboardList },
   ];
   function ask(question: string) {
@@ -266,7 +267,8 @@ export default function MarketplaceDock({
             className={href === quote ? "market-dock-quote" : undefined}
             aria-current={
               path === href ||
-              (href === "/products" && path.startsWith("/products/"))
+              (href === catalogHref &&
+                (path === "/products" || path.startsWith("/products/")))
                 ? "page"
                 : undefined
             }

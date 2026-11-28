@@ -1,15 +1,18 @@
 import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
 import { getProducts } from "@/lib/shop";
-import { schoolOffers } from "@/lib/school-offers";
+import { schoolCatalog } from "@/lib/school-offers";
 export default async function Page() {
   const { products: catalog, source } = await getProducts();
-  const products = source === "error" ? [] : schoolOffers(catalog);
+  const products = source === "error" ? [] : schoolCatalog(catalog);
   const cats = [...new Set(products.map((p) => p.category))].map((name) => ({
     name,
     count: products.filter((product) => product.category === name).length,
   }));
-  if (catalog.some((product) => product.slug === "met-school-shop")) {
+  if (
+    products.some((product) => product.slug === "met-school-shop") &&
+    !cats.some(({ name }) => name === "งานการเงิน")
+  ) {
     cats.push({ name: "งานการเงิน", count: 1 });
   }
   return (

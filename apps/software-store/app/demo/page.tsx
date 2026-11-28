@@ -4,12 +4,12 @@ import { productDemos } from "@/lib/product-demos";
 import styles from "./demo.module.css";
 import ProductPreview from "@/components/ProductPreview";
 import { getProducts } from "@/lib/shop";
-import { schoolOffers } from "@/lib/school-offers";
+import { isSchoolOffer, schoolCatalog } from "@/lib/school-offers";
 
 export default async function Page() {
-  const { products } = await getProducts();
+  const { products, source } = await getProducts();
   const existing = new Set(productDemos.map((demo) => demo.slug));
-  const samples = schoolOffers(products).filter(
+  const samples = (source === "error" ? [] : schoolCatalog(products)).filter(
     (product) => !existing.has(product.slug),
   );
   return (
@@ -19,6 +19,11 @@ export default async function Page() {
       <p className="muted">
         สำรวจขั้นตอนใช้งานด้วยข้อมูลสมมติ ไม่มีการรับข้อมูลเด็กจริงในระบบทดลอง
       </p>
+      {samples.length > 0 && (
+        <a className="btn ghost" href="#sample-demos-title">
+          ดูแดชบอร์ดทดลองเพิ่มเติม
+        </a>
+      )}
       <div className="info-grid">
         {productDemos.map(
           ({ slug, name, description, preview, previewAlt }, index) => (
@@ -71,7 +76,9 @@ export default async function Page() {
                   <h3>{product.name}</h3>
                   <p>{product.tagline}</p>
                   <Link className="btn" href={`/demo/${product.slug}`}>
-                    ทดลองใช้ตัวจริง (Live Demo)
+                    {isSchoolOffer(product.slug)
+                      ? "ทดลองใช้ตัวจริง (Live Demo)"
+                      : "เปิดแดชบอร์ดทดลอง"}
                   </Link>
                 </div>
               </article>

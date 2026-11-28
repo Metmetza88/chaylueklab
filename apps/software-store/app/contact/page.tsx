@@ -10,7 +10,7 @@ import {
 } from "@/lib/procurement";
 import { StoreDialogButton } from "@/components/StoreDialogs";
 import { getProducts } from "@/lib/shop";
-import { voteOffer } from "@/lib/school-offers";
+import { schoolCatalog } from "@/lib/school-offers";
 import SchoolPackage from "@/components/SchoolPackage";
 import { configured } from "@/lib/env";
 import { schoolQuotePrice } from "@/lib/quote";
@@ -24,10 +24,8 @@ export default async function Page({
   }>;
 }) {
   const { product, program } = await searchParams;
-  const { products: catalog } = await getProducts();
-  const products = catalog.some(({ slug }) => slug === voteOffer.slug)
-    ? catalog
-    : [...catalog, voteOffer];
+  const { products: catalog, source } = await getProducts();
+  const products = source === "error" ? [] : schoolCatalog(catalog);
   const selected =
     typeof product === "string"
       ? products.find((item) => item.slug === product)

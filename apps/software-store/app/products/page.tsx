@@ -1,12 +1,12 @@
 import Link from "next/link";
 import { BookOpen, FileText, Trophy } from "lucide-react";
 import { distributor, suppliesHref } from "@/lib/procurement";
-import { quoteHref } from "@/lib/marketplace";
+import { catalogHref, quoteHref } from "@/lib/marketplace";
 import { QuoteCartLink } from "@/components/QuoteSelection";
 import ProductCard from "@/components/ProductCard";
 import { matchesProduct, sportFirst } from "@/lib/marketplace";
 import { getProducts } from "@/lib/shop";
-import { schoolOffers } from "@/lib/school-offers";
+import { isSchoolOffer, schoolCatalog } from "@/lib/school-offers";
 const finance = { category: "งานการเงิน", product: "met-school-shop" };
 
 const supplyGroups = [
@@ -39,22 +39,20 @@ export default async function Products({
   const sp = await searchParams;
   const supplies = sp.section === "supplies";
   const { products: catalog, source } = await getProducts();
-  const all = source === "error" ? [] : schoolOffers(catalog);
+  const all = source === "error" ? [] : schoolCatalog(catalog);
   const query = typeof sp.q === "string" ? sp.q.trim().slice(0, 100) : "";
   const category = typeof sp.category === "string" ? sp.category : "";
   const sort = typeof sp.sort === "string" ? sp.sort : "";
+  const showAll = sp.section === "all" || Boolean(query || category);
+  const recommended = all.filter(({ slug }) => isSchoolOffer(slug));
   const cats = [...new Set(all.map((p) => p.category))];
   if (
-    catalog.some((p) => financialProduct(p.slug)) &&
+    all.some((p) => financialProduct(p.slug)) &&
     !cats.includes(finance.category)
   ) {
     cats.push(finance.category);
   }
-  const products = (
-    category === finance.category
-      ? catalog.filter((p) => financialProduct(p.slug))
-      : all
-  )
+  const products = (showAll ? all : recommended)
     .filter(
       (p) =>
         matchesProduct(p, query) &&
@@ -67,21 +65,37 @@ export default async function Products({
         sportFirst(a, b) ||
         (sort === "asc" || sort === "desc"
           ? a.name.localeCompare(b.name, "th") * (sort === "desc" ? -1 : 1)
-          : a.name.localeCompare(b.name, "th")),
+          : Number(isSchoolOffer(b.slug)) - Number(isSchoolOffer(a.slug)) ||
+            a.name.localeCompare(b.name, "th")),
     );
   return (
     <section className="section market-catalog">
       <div className="page-heading">
         <span className="eyebrow">THE SCHOOL SOFTWARE COLLECTION</span>
         <h1>
-          {!supplies && cats.includes(category) ? category : "โปรแกรมทั้งหมด"}
+          {supplies
+            ? "อุปกรณ์การเรียนและพัสดุสำนักงาน"
+            : cats.includes(category)
+              ? category
+              : showAll
+                ? "โปรแกรมทั้งหมด"
+                : "ระบบแนะนำสำหรับโรงเรียน"}
         </h1>
         <p className="muted">เลือกเครื่องมือที่เหมาะกับโรงเรียนของคุณ</p>
       </div>
       <QuoteCartLink />
       <nav className="market-catalog-tabs" aria-label="ประเภทสินค้า">
-        <Link href="/products" aria-current={!supplies ? "page" : undefined}>
-          ซอฟต์แวร์โรงเรียน
+        <Link
+          href="/products"
+          aria-current={!supplies && !showAll ? "page" : undefined}
+        >
+          ระบบแนะนำ ({recommended.length})
+        </Link>
+        <Link
+          href={catalogHref}
+          aria-current={!supplies && showAll ? "page" : undefined}
+        >
+          โปรแกรมทั้งหมด ({all.length})
         </Link>
         <Link
           href="/products?section=supplies"
@@ -92,7 +106,7 @@ export default async function Products({
       </nav>
       {supplies ? (
         <section aria-labelledby="market-supplies-title">
-          <h2 id="market-supplies-title">อุปกรณ์การเรียนและพัสดุสำนักงาน</h2>
+          <h2 id="market-supplies-title">รายการอุปกรณ์และพัสดุ</h2>
           <p className="muted">
             ติดต่อ {distributor} เพื่อเช็กสต๊อก ราคา
             และขอใบเสนอราคาตามรายการของโรงเรียน
@@ -128,6 +142,7 @@ export default async function Products({
       ) : (
         <>
           <form className="filters">
+            {showAll && <input type="hidden" name="section" value="all" />}
             <label className="search-field">
               ค้นหาโปรแกรม
               <input

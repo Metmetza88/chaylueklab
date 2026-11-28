@@ -65,6 +65,39 @@ test("product quote keeps the product context and opens the existing LINE channe
   ).toHaveAttribute("href", /^https:\/\/line\.me\/R\/oaMessage\/%40125cbuuu\//);
 });
 
+test("the full catalog exposes all sixteen demos and searches beyond the featured five", async ({
+  page,
+}) => {
+  await page.goto("/products");
+  await expect(page.locator(".market-card")).toHaveCount(5);
+  await page.getByRole("link", { name: "โปรแกรมทั้งหมด (16)" }).click();
+  await expect(page.locator(".market-card")).toHaveCount(16);
+  await expect(page.locator(".market-card").first()).toHaveAttribute(
+    "data-product-slug",
+    "met-sport",
+  );
+
+  await page.getByRole("button", { name: "ค้นหาโปรแกรม", exact: true }).click();
+  const search = page.getByRole("dialog", { name: "ค้นหาโปรแกรม" });
+  await search.getByRole("searchbox").fill("MET Inventory");
+  await expect(search.getByRole("status")).toContainText("พบ 1 โปรแกรม");
+  await search.getByRole("button", { name: "ดูผลในรายการระบบ" }).click();
+  const card = page.locator('[data-product-slug="met-inventory"]');
+  await expect(page.locator(".market-card")).toHaveCount(1);
+  await expect(card.locator(".product-bottom")).toContainText("3,500 บาท / ปี");
+  await card.getByRole("button", { name: "เปิดแดชบอร์ดทดลอง" }).click();
+  const demo = page.getByRole("dialog", { name: "ทดลองใช้ MET Inventory" });
+  await expect(demo.getByRole("table")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await card.getByRole("button", { name: "เพิ่มลงใบเสนอราคา" }).click();
+  await page.getByRole("link", { name: "ตะกร้าใบเสนอราคา 1 รายการ" }).click();
+  await expect(page.locator(".quote-estimate")).toContainText("ยอดประเมินรายปี 3,500 บาท");
+
+  await page.goto("/demo");
+  await expect(page.locator("main .product-card")).toHaveCount(16);
+  await expect(page.getByRole("link", { name: "เปิดแดชบอร์ดทดลอง", exact: true })).toHaveCount(11);
+});
+
 test("shop chat answers prices and procurement and fixed navigation reaches the relevant pages", async ({
   page,
 }) => {

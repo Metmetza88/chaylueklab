@@ -14,14 +14,16 @@ import ProductCard from "@/components/ProductCard";
 import HomeStats from "@/components/HomeStats";
 import HomeFeatures from "@/components/HomeFeatures";
 import HomeFAQ from "@/components/HomeFAQ";
-import { schoolOffers } from "@/lib/school-offers";
+import { isSchoolOffer, schoolCatalog } from "@/lib/school-offers";
+import { catalogHref } from "@/lib/marketplace";
 import SchoolPackage from "@/components/SchoolPackage";
 import { productDemos } from "@/lib/product-demos";
 export default async function Home() {
   if (process.env.APP_VARIANT === "school")
     redirect(`/schools/${process.env.SCHOOL_SLUG ?? "my-school"}`);
   const { products: catalog, source } = await getProducts();
-  const products = source === "error" ? [] : schoolOffers(catalog);
+  const allProducts = source === "error" ? [] : schoolCatalog(catalog);
+  const products = allProducts.filter(({ slug }) => isSchoolOffer(slug));
   return (
     <>
       <section
@@ -99,7 +101,7 @@ export default async function Home() {
               เลือกดูระบบที่เหมาะกับงานของคุณ ทดลองก่อนตัดสินใจ
             </p>
           </div>
-          <Link className="subtle-link" href="/products">
+          <Link className="subtle-link" href={catalogHref}>
             ดูโปรแกรมทั้งหมด <ArrowUpRight size={17} />
           </Link>
         </div>
@@ -120,12 +122,12 @@ export default async function Home() {
       <HomeStats
         stats={[
           {
-            value: products.length,
+            value: allProducts.length,
             label: "โปรแกรมในแคตตาล็อก",
             detail: "ขอราคาและนัดวางระบบได้จากหน้าสินค้า",
           },
           {
-            value: products.length,
+            value: allProducts.length,
             label: "ระบบที่เปิดทดลองได้",
             detail: "ใช้ข้อมูลสมมติในเบราว์เซอร์",
           },

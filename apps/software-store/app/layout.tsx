@@ -3,7 +3,7 @@ import "./premium.css";
 import "./marketplace.css";
 import "./school-store-visual.css";
 import "./dashboard-samples.css";
-import { schoolOffers } from "@/lib/school-offers";
+import { schoolCatalog } from "@/lib/school-offers";
 import MarketplaceDock, {
   MarketplaceHeader,
 } from "@/components/MarketplaceControls";
@@ -19,7 +19,7 @@ import {
 } from "lucide-react";
 import { CartProvider } from "@/lib/cart";
 import { getProducts, getViewer } from "@/lib/shop";
-import { sportFirst } from "@/lib/marketplace";
+import { catalogHref, sportFirst } from "@/lib/marketplace";
 import CartLink from "@/components/CartLink";
 import DisplayControls from "@/components/DisplayControls";
 import ViewportControls from "@/components/ViewportControls";
@@ -54,7 +54,7 @@ export const metadata: Metadata = {
 };
 export const dynamic = "force-dynamic";
 const publicLinks = [
-  ["/products", "โปรแกรมทั้งหมด"],
+  [catalogHref, "โปรแกรมทั้งหมด"],
   ["/categories", "หมวดหมู่"],
   ["/demo", "ทดลองใช้งาน"],
   ["/contact", "ติดต่อ"],
@@ -110,7 +110,7 @@ export default async function Layout({
   }
   const accountsEnabled = configured();
   const { products, source } = await getProducts();
-  const marketplaceProducts = (source === "error" ? [] : schoolOffers(products))
+  const marketplaceProducts = (source === "error" ? [] : schoolCatalog(products))
     .sort(sportFirst)
     .map((product) => ({
       slug: product.slug,
@@ -283,7 +283,7 @@ export default async function Layout({
                 </div>
                 <div>
                   <h3>เลือกโปรแกรม</h3>
-                  <Link href="/products">โปรแกรมทั้งหมด</Link>
+                  <Link href={catalogHref}>โปรแกรมทั้งหมด</Link>
                   <Link href="/categories">หมวดหมู่โปรแกรม</Link>
                   <Link href="/demo">ทดลองใช้งาน</Link>
                   {accountsEnabled && (
