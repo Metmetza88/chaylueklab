@@ -1,14 +1,16 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
-import { Check, ArrowUpRight } from "lucide-react";
+import { Check } from "lucide-react";
 import AddToCart from "@/components/AddToCart";
-import Image from "next/image";
 import ProductPreview from "@/components/ProductPreview";
-import { productOffer, quoteHref } from "@/lib/marketplace";
-import { getProducts, catalogPrice } from "@/lib/shop";
+import { storeOffer } from "@/lib/store-offers";
+import { quoteHref } from "@/lib/marketplace";
+import { getProducts } from "@/lib/shop";
 import { paymentMode } from "@/lib/env";
+import { voteOffer } from "@/lib/school-offers";
+import LiveDemoTrigger from "@/components/LiveDemoTrigger";
+import SchoolPackage from "@/components/SchoolPackage";
 import ProductGallery from "@/components/ProductGallery";
-import { productDemos } from "@/lib/product-demos";
 
 const screenshots: Record<string, { file: string; label: string }[]> = {
   "met-school-pro": [
@@ -28,12 +30,12 @@ export default async function Product({
 }) {
   const { slug } = await params;
   const { products } = await getProducts();
-  const p = products.find((x) => x.slug === slug);
+  const p =
+    products.find((x) => x.slug === slug) ??
+    (slug === voteOffer.slug ? voteOffer : undefined);
   if (!p) notFound();
-  const demo = productDemos.find((item) => item.slug === slug);
-  const offer = productOffer(p);
-  const price = catalogPrice(p);
   const images = screenshots[slug];
+  const offer = storeOffer(p.status);
   return (
     <section className="section">
       <div className="breadcrumbs">
@@ -43,17 +45,8 @@ export default async function Product({
         <div>
           {images ? (
             <ProductGallery images={images} />
-          ) : demo ? (
-            <div className="market-preview">
-              <Image
-                src={demo.preview}
-                alt={demo.previewAlt}
-                fill
-                sizes="(max-width: 800px) 90vw, 50vw"
-              />
-            </div>
           ) : (
-            <ProductPreview product={p} />
+            <ProductPreview product={p} large />
           )}
         </div>
         <div className="stack">
@@ -61,36 +54,18 @@ export default async function Product({
           <h1>{p.name}</h1>
           <h2>{p.tagline}</h2>
           <p className="muted">{p.description}</p>
-          <span className={`status ${offer !== "roadmap" ? "ready" : ""}`}>
-            {offer === "ready"
-              ? "พร้อมใช้งาน"
-              : offer === "school-order"
-                ? "เปิดรับออเดอร์"
-                : "แผนพัฒนา · ยังไม่เปิดจำหน่าย"}
+          <span className={`status market-offer-${offer.kind}`}>
+            {offer.label}
           </span>
-          {offer === "school-order" && (
-            <p>
-              เปิดรับสั่งทำตามสเปกโรงเรียน
-              ทีมงานจะยืนยันขอบเขตงานและกำหนดส่งมอบก่อนสั่งซื้อ
-            </p>
-          )}
-          <div className="detail-price">
-            {price.value}
-            <small>
-              {p.status === "ready"
-                ? "ราคาสินค้า"
-                : offer === "school-order"
-                  ? "แพ็กเกจโรงเรียน · ยืนยันตามขอบเขตงาน"
-                  : `${price.label} · ยืนยันก่อนเปิดขาย`}
-            </small>
-          </div>
-          {slug === "met-sport" && offer === "school-order" && (
-            <p>ระบบกีฬาสีพร้อมออกเกียรติบัตรออนไลน์</p>
-          )}
+          <SchoolPackage slug={p.slug} />
           {p.status === "ready" && paymentMode() !== "disabled" ? (
             <AddToCart id={p.id} />
           ) : (
-            <p className="notice">ยังไม่รับชำระเงินสำหรับสินค้านี้</p>
+            <p className="notice">
+              {offer.kind === "order"
+                ? "รับประเมินและสั่งทำตามสเปกโรงเรียน ยืนยันราคา กำหนดส่ง และรายละเอียดติดตั้งในใบเสนอราคา"
+                : "ยังไม่รับชำระเงินสำหรับสินค้านี้"}
+            </p>
           )}
           <ul className="feature-list">
             {p.features.map((f) => (
@@ -100,22 +75,17 @@ export default async function Product({
               </li>
             ))}
           </ul>
-          <div className="market-card-actions">
-            <Link className="market-primary" href={quoteHref(slug)}>
+          <div className="market-links">
+            <LiveDemoTrigger slug={slug} name={p.name} tagline={p.tagline} />
+            <Link className="btn" href={quoteHref(slug)}>
               ขอใบเสนอราคา
             </Link>
-            {demo && (
-              <Link className="btn ghost" href={`/demo/${slug}`}>
-                ทดลองดูตัวอย่าง (Demo) <ArrowUpRight size={18} />
-              </Link>
-            )}
           </div>
-          <Link href="/contact">สอบถามเกี่ยวกับโปรแกรมนี้ →</Link>
         </div>
       </div>
       <div className="info-grid">
         <section className="panel">
-          <h2>สิ่งที่ได้รับเมื่อเปิดจำหน่าย</h2>
+          <h2>ขอบเขตการส่งมอบ</h2>
           <p>
             Source Code, ฐานข้อมูล, ระบบผู้ดูแล, คู่มือติดตั้งและใช้งานภาษาไทย,
             ไฟล์ ZIP พร้อมเวอร์ชันและประวัติอัปเดต

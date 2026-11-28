@@ -1,33 +1,34 @@
 import Link from "next/link";
+import { BookOpen, FileText, Trophy } from "lucide-react";
+import { distributor, suppliesHref } from "@/lib/procurement";
+import { catalogHref, quoteHref } from "@/lib/marketplace";
+import { QuoteCartLink } from "@/components/QuoteSelection";
 import ProductCard from "@/components/ProductCard";
-import {
-  lineContact,
-  lineId,
-  matchesProduct,
-  sportFirst,
-} from "@/lib/marketplace";
-import { catalogPrice, getProducts, type Product } from "@/lib/shop";
-const supplies = [
-  [
-    "ชุดอุปกรณ์การเรียน",
-    "สมุด ดินสอ ปากกา และชุดเครื่องเขียนตามจำนวนที่โรงเรียนต้องการ",
-  ],
-  [
-    "กระดาษ A4 และพัสดุสำนักงาน",
-    "กระดาษถ่ายเอกสาร แฟ้ม และวัสดุสิ้นเปลืองสำหรับสำนักงาน",
-  ],
-  [
-    "อุปกรณ์กีฬาสี",
-    "แจ้งรายการและจำนวนที่ต้องการ หรือติดต่อขอใบเสนอราคารวมกับระบบ MET Sport",
-  ],
+import { matchesProduct, sportFirst } from "@/lib/marketplace";
+import { getProducts } from "@/lib/shop";
+import { isSchoolOffer, schoolCatalog } from "@/lib/school-offers";
+const finance = { category: "งานการเงิน", product: "met-school-shop" };
+
+const supplyGroups = [
+  {
+    name: "อุปกรณ์การเรียน",
+    description: "ชุดเครื่องเขียน สมุด และอุปกรณ์สำหรับห้องเรียน",
+    icon: BookOpen,
+  },
+  {
+    name: "กระดาษ A4 และพัสดุสำนักงาน",
+    description: "กระดาษถ่ายเอกสาร แฟ้ม และของใช้สำนักงาน",
+    icon: FileText,
+  },
+  {
+    name: "อุปกรณ์กีฬาสี",
+    description: "แจ้งรายการอุปกรณ์และขอประเมินร่วมกับระบบ MET Sport ได้",
+    icon: Trophy,
+  },
 ];
 
-function comparePrices(a: Product, b: Product, sort: string) {
-  const first = catalogPrice(a).cents;
-  const second = catalogPrice(b).cents;
-  if (first === null) return second === null ? 0 : 1;
-  if (second === null) return -1;
-  return (first - second) * (sort === "desc" ? -1 : 1);
+function financialProduct(slug: string) {
+  return slug === finance.product;
 }
 
 export default async function Products({
@@ -36,71 +37,112 @@ export default async function Products({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const sp = await searchParams;
-  const { products: all, source } = await getProducts();
-  const showSupplies = sp.tab === "supplies";
+  const supplies = sp.section === "supplies";
+  const { products: catalog, source } = await getProducts();
+  const all = source === "error" ? [] : schoolCatalog(catalog);
   const query = typeof sp.q === "string" ? sp.q.trim().slice(0, 100) : "";
   const category = typeof sp.category === "string" ? sp.category : "";
   const sort = typeof sp.sort === "string" ? sp.sort : "";
+  const showAll = sp.section === "all" || Boolean(query || category);
+  const recommended = all.filter(({ slug }) => isSchoolOffer(slug));
   const cats = [...new Set(all.map((p) => p.category))];
-  const products = all
+  if (
+    all.some((p) => financialProduct(p.slug)) &&
+    !cats.includes(finance.category)
+  ) {
+    cats.push(finance.category);
+  }
+  const products = (showAll ? all : recommended)
     .filter(
-      (p) => matchesProduct(p, query) && (!category || p.category === category),
+      (p) =>
+        matchesProduct(p, query) &&
+        (!category ||
+          p.category === category ||
+          (category === finance.category && financialProduct(p.slug))),
     )
     .sort(
       (a, b) =>
         sportFirst(a, b) ||
         (sort === "asc" || sort === "desc"
-          ? comparePrices(a, b, sort)
-          : a.name.localeCompare(b.name, "th")),
+          ? a.name.localeCompare(b.name, "th") * (sort === "desc" ? -1 : 1)
+          : Number(isSchoolOffer(b.slug)) - Number(isSchoolOffer(a.slug)) ||
+            a.name.localeCompare(b.name, "th")),
     );
   return (
-    <section className="section">
+    <section className="section market-catalog">
       <div className="page-heading">
         <span className="eyebrow">THE SCHOOL SOFTWARE COLLECTION</span>
         <h1>
-          {showSupplies ? "อุปกรณ์การเรียนและพัสดุสำนักงาน" : "โปรแกรมทั้งหมด"}
+          {supplies
+            ? "อุปกรณ์การเรียนและพัสดุสำนักงาน"
+            : cats.includes(category)
+              ? category
+              : showAll
+                ? "โปรแกรมทั้งหมด"
+                : "ระบบแนะนำสำหรับโรงเรียน"}
         </h1>
-        <p className="muted">
-          {showSupplies
-            ? "ร้าน พ.สมนึก 2&3 · สอบถามราคาและกำหนดส่งตามรายการ"
-            : "เลือกเครื่องมือที่เหมาะกับโรงเรียนของคุณ"}
-        </p>
+        <p className="muted">เลือกเครื่องมือที่เหมาะกับโรงเรียนของคุณ</p>
       </div>
-      <nav className="store-catalog-tabs" aria-label="หมวดสินค้า">
+      <QuoteCartLink />
+      <nav className="market-catalog-tabs" aria-label="ประเภทสินค้า">
         <Link
-          className="btn ghost"
           href="/products"
-          aria-current={showSupplies ? undefined : "page"}
+          aria-current={!supplies && !showAll ? "page" : undefined}
         >
-          ซอฟต์แวร์โรงเรียน
+          ระบบแนะนำ ({recommended.length})
         </Link>
         <Link
-          className="btn ghost"
-          href="/products?tab=supplies"
-          aria-current={showSupplies ? "page" : undefined}
+          href={catalogHref}
+          aria-current={!supplies && showAll ? "page" : undefined}
         >
-          อุปกรณ์การเรียน &amp; พัสดุสำนักงาน (ร้าน พ.สมนึก 2&3)
+          โปรแกรมทั้งหมด ({all.length})
+        </Link>
+        <Link
+          href="/products?section=supplies"
+          aria-current={supplies ? "page" : undefined}
+        >
+          อุปกรณ์การเรียน &amp; พัสดุสำนักงาน
         </Link>
       </nav>
-      {showSupplies ? (
-        <div className="info-grid">
-          {supplies.map(([name, description]) => (
-            <article className="panel stack" key={name}>
-              <h2>{name}</h2>
-              <p>{description}</p>
-              <Link
-                className="market-primary"
-                href={`/contact?program=${encodeURIComponent(name)}#quotation`}
-              >
-                ขอใบเสนอราคา
-              </Link>
-              <a href={lineContact}>สอบถามทาง LINE {lineId}</a>
-            </article>
-          ))}
-        </div>
+      {supplies ? (
+        <section aria-labelledby="market-supplies-title">
+          <h2 id="market-supplies-title">รายการอุปกรณ์และพัสดุ</h2>
+          <p className="muted">
+            ติดต่อ {distributor} เพื่อเช็กสต๊อก ราคา
+            และขอใบเสนอราคาตามรายการของโรงเรียน
+          </p>
+          <div className="product-grid">
+            {supplyGroups.map(({ name, description, icon: Icon }) => (
+              <article className="panel market-supply-card" key={name}>
+                <Icon size={24} aria-hidden="true" />
+                <h3>{name}</h3>
+                <p>{description}</p>
+                <div className="market-links">
+                  <Link
+                    className="market-primary"
+                    href={`/contact?program=${encodeURIComponent(name)}#quotation`}
+                  >
+                    ขอใบเสนอราคา
+                  </Link>
+                  {name === "อุปกรณ์กีฬาสี" && (
+                    <Link href={quoteHref("met-sport")}>
+                      ขอราคาพร้อม MET Sport
+                    </Link>
+                  )}
+                </div>
+              </article>
+            ))}
+          </div>
+          <p>
+            <a className="btn ghost" href={suppliesHref}>
+              ดูหน้าร้าน {distributor}
+            </a>
+          </p>
+        </section>
       ) : (
         <>
           <form className="filters">
+            {showAll && <input type="hidden" name="section" value="all" />}
             <label className="search-field">
               ค้นหาโปรแกรม
               <input
@@ -124,8 +166,8 @@ export default async function Products({
               เรียงลำดับ
               <select name="sort" defaultValue={sort}>
                 <option value="">แนะนำก่อน · ตามชื่อ</option>
-                <option value="asc">ราคาน้อยไปมาก</option>
-                <option value="desc">ราคามากไปน้อย</option>
+                <option value="asc">ชื่อ ก–ฮ</option>
+                <option value="desc">ชื่อ ฮ–ก</option>
               </select>
             </label>
             <button className="btn">ค้นหา</button>
@@ -136,7 +178,7 @@ export default async function Products({
               {source === "database"
                 ? "แคตตาล็อกจากฐานข้อมูล"
                 : source === "roadmap"
-                  ? "ตรวจสถานะและขอใบเสนอราคาจากการ์ดโปรแกรม"
+                  ? "สถานะการสั่งซื้อระบุในแต่ละโปรแกรม"
                   : "โหลดข้อมูลไม่สำเร็จ"}
             </span>
           </div>

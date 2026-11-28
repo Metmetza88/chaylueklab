@@ -12,21 +12,20 @@ import {
   Mail,
   MessageCircle,
   Search,
-  X,
 } from "lucide-react";
 import { useRef, useState, type FormEvent } from "react";
 import {
-  lineContact,
+  catalogHref,
   matchesProduct,
-  productOffer,
-  procurementHref,
   quoteHref,
   sportSlug,
   sportTitle,
   type MarketplaceProduct,
 } from "@/lib/marketplace";
 
-import { ContactDialogIcon, StoreDialog } from "./StoreDialogs";
+import { DialogTitle, StoreDialogButton } from "./StoreDialogs";
+import { schoolPackage } from "@/lib/quote";
+import { greetingLine, lineId } from "@/lib/procurement";
 
 const quote = quoteHref();
 
@@ -44,7 +43,7 @@ export function MarketplaceHeader({
     ? products.filter((product) => matchesProduct(product, query))
     : [];
   const readyCount = products.filter(
-    (product) => productOffer(product) !== "roadmap",
+    (product) => product.status === "ready",
   ).length;
   return (
     <div className="market-header-actions">
@@ -67,7 +66,9 @@ export function MarketplaceHeader({
       >
         <Bell size={19} />
       </button>
-      <ContactDialogIcon />
+      <StoreDialogButton name="contact" label="ติดต่อเรา">
+        <Mail size={19} />
+      </StoreDialogButton>
       <dialog
         ref={search}
         className="market-dialog"
@@ -127,31 +128,21 @@ export function MarketplaceHeader({
           {source === "error"
             ? "ไม่สามารถโหลดสถานะแคตตาล็อกได้ในขณะนี้"
             : readyCount
-              ? `มี ${readyCount} โปรแกรมที่ติดต่อขอใบเสนอราคาได้ ดูรายละเอียดจากรายการระบบ`
-              : "โปรแกรมอยู่ระหว่างพัฒนา ดูสถานะและราคาเป้าหมายได้จากแคตตาล็อก"}
+              ? `มี ${readyCount} โปรแกรมพร้อมจำหน่าย ดูสถานะล่าสุดได้จากรายการระบบ`
+              : "เปิดรับออเดอร์ทุกโปรแกรม เลือกเดโมและขอใบเสนอราคาตามขอบเขตจากแคตตาล็อก"}
         </p>
         <div className="market-links">
           <Link href="/products?q=กีฬาสี" onClick={() => news.current?.close()}>
             ดูระบบกีฬาสี
           </Link>
-          <Link href={procurementHref} onClick={() => news.current?.close()}>
-            อ่านคู่มือเบิกงบ
-          </Link>
+          <StoreDialogButton
+            name="procurement"
+            beforeOpen={() => news.current?.close()}
+          >
+            เอกสารเบิกงบ
+          </StoreDialogButton>
         </div>
       </dialog>
-    </div>
-  );
-}
-
-export function DialogTitle({ id, title }: { id: string; title: string }) {
-  return (
-    <div className="market-dialog-title">
-      <h2 id={id}>{title}</h2>
-      <form method="dialog">
-        <button className="market-close" aria-label="ปิดหน้าต่าง">
-          <X size={20} />
-        </button>
-      </form>
     </div>
   );
 }
@@ -167,7 +158,7 @@ const replies = [
   ],
   [
     /ราคา|งบ|บาท|กีฬาสี/,
-    "แต่ละระบบมีราคาและรอบคิดค่าบริการต่างกันครับ เลือกโปรแกรมที่สนใจเพื่อดูราคา หรือติดต่อขอประเมินตามขอบเขตงาน",
+    "แต่ละระบบมีราคาและรอบคิดค่าบริการต่างกันครับ เลือกโปรแกรมที่สนใจเพื่อดูราคา หรือขอประเมินราคาตามขอบเขตงาน",
   ],
   [
     /เดโม|ทดลอง/,
@@ -203,10 +194,8 @@ export default function MarketplaceDock({
 
   const shortcuts = [
     { href: "/", label: "หน้าแรก", icon: Home },
-    { href: "/products", label: "ระบบทั้งหมด", icon: Grid2X2 },
+    { href: catalogHref, label: "ระบบทั้งหมด", icon: Grid2X2 },
     { href: quote, label: "ขอใบเสนอราคา", icon: ClipboardList },
-    { href: procurementHref, label: "เอกสารเบิกงบ", icon: FileText },
-    { href: "/contact", label: "ติดต่อเรา", icon: Mail },
   ];
   function ask(question: string) {
     if (!question) return;
@@ -222,12 +211,12 @@ export default function MarketplaceDock({
     const pricing = /ราคา|เท่าไหร่|เท่าไร|กี่บาท|ค่าใช้จ่าย/u.test(
       text.replaceAll("ใบเสนอราคา", ""),
     );
-    const offer = product && productOffer(product);
+
     const priceReply =
       product &&
       (pricing ||
         (named && !/เอกสาร|เบิก|จัดซื้อ|ใบเสนอราคา|เดโม|ทดลอง/u.test(text)))
-        ? `${product.name} · ${product.price}${offer === "school-order" ? " · ยืนยันราคาในใบเสนอราคา" : offer === "roadmap" ? " · ขณะนี้ยังไม่เปิดจำหน่าย" : ""}`
+        ? `${product.name} เปิดรับออเดอร์ · ${schoolPackage.label} · ${product.price} ขอใบเสนอราคาตามขอบเขตงานได้ครับ`
         : "";
     const reply =
       replies.find(([pattern]) => pattern.test(question))?.[1] ??
@@ -262,7 +251,7 @@ export default function MarketplaceDock({
       </button>
       <a
         className="market-line"
-        href={lineContact}
+        href={greetingLine}
         target="_blank"
         rel="noopener noreferrer"
         aria-label="แชท LINE"
@@ -271,41 +260,37 @@ export default function MarketplaceDock({
         <small aria-hidden="true">LINE</small>
       </a>
       <nav className="market-dock" aria-label="เมนูลัดบนมือถือ">
-        {shortcuts.map(({ href, label, icon: Icon }) => {
-          const contents = (
-            <>
-              <span>
-                <Icon size={19} aria-hidden="true" />
-              </span>
-              <small>{label}</small>
-            </>
-          );
-          if (href === procurementHref || href === "/contact") {
-            return (
-              <StoreDialog
-                key={href}
-                kind={href === procurementHref ? "procurement" : "contact"}
-              >
-                {contents}
-              </StoreDialog>
-            );
-          }
-          return (
-            <Link
-              key={href}
-              href={href}
-              className={href === quote ? "market-dock-quote" : undefined}
-              aria-current={
-                path === href ||
-                (href === "/products" && path.startsWith("/products/"))
-                  ? "page"
-                  : undefined
-              }
-            >
-              {contents}
-            </Link>
-          );
-        })}
+        {shortcuts.map(({ href, label, icon: Icon }) => (
+          <Link
+            key={href}
+            href={href}
+            className={href === quote ? "market-dock-quote" : undefined}
+            aria-current={
+              path === href ||
+              (href === catalogHref &&
+                (path === "/products" || path.startsWith("/products/")))
+                ? "page"
+                : undefined
+            }
+          >
+            <span>
+              <Icon size={19} aria-hidden="true" />
+            </span>
+            <small>{label}</small>
+          </Link>
+        ))}
+        <StoreDialogButton name="procurement">
+          <span>
+            <FileText size={19} aria-hidden="true" />
+          </span>
+          <small>เอกสารเบิกงบ</small>
+        </StoreDialogButton>
+        <StoreDialogButton name="contact">
+          <span>
+            <Mail size={19} aria-hidden="true" />
+          </span>
+          <small>ติดต่อเรา</small>
+        </StoreDialogButton>
       </nav>
       <dialog
         ref={help}
@@ -363,9 +348,14 @@ export default function MarketplaceDock({
           >
             ขอใบเสนอราคา
           </Link>
-          <StoreDialog kind="procurement" className="store-chat-documents" />
-          <a href={lineContact} target="_blank" rel="noopener noreferrer">
-            คุยกับทีมงานทาง LINE
+          <StoreDialogButton
+            name="procurement"
+            beforeOpen={() => help.current?.close()}
+          >
+            เอกสารเบิกงบ
+          </StoreDialogButton>
+          <a href={greetingLine} target="_blank" rel="noopener noreferrer">
+            คุยกับทีมงานทาง LINE {lineId}
           </a>
         </div>
       </dialog>

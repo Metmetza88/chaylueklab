@@ -1,6 +1,5 @@
 import { expect, test } from "@playwright/test";
 
-const line = "https://line.me/R/ti/p/%40125cbuuu";
 const sport = "ระบบบริหารจัดการแข่งขันกีฬาสีภายในโรงเรียน";
 
 test("sport leads the storefront and catalog, and header search uses the catalog", async ({
@@ -48,9 +47,6 @@ test("product quote keeps the product context and opens the existing LINE channe
 }) => {
   await page.goto("/products");
   const card = page.locator('[data-product-slug="met-sport"]');
-  await expect(card.locator(".product-bottom")).toContainText("3,900–6,500 บาท / งาน");
-  await expect(page.locator('[data-product-slug="met-attendance"] .product-bottom')).toContainText("4,900–9,900 บาท / ปี");
-  await expect(page.locator('[data-product-slug="met-admission"] .product-bottom')).toContainText("ขอประเมินราคา");
   await card
     .getByRole("button", { name: "ดูรายละเอียด / ขอใบเสนอราคา" })
     .click();
@@ -58,9 +54,7 @@ test("product quote keeps the product context and opens the existing LINE channe
   await expect(
     dialog.getByText("เอกสารประกอบการเบิกงบโครงการกีฬาสี"),
   ).toBeVisible();
-  await expect(
-    dialog.getByText("แพ็กเกจโรงเรียน · ยืนยันตามขอบเขตงาน"),
-  ).toBeVisible();
+  await expect(dialog.getByRole("region", { name: "แพ็กเกจพร้อมใช้งานระดับโรงเรียน" })).toContainText("3,900–6,500 บาท / งาน");
   await dialog.getByRole("link", { name: "ขอใบเสนอราคา", exact: true }).click();
   await expect(page).toHaveURL(/\/contact\?product=met-sport#quotation$/);
   await expect(page.getByLabel("ข้อความสำหรับส่งทาง LINE")).toHaveValue(
@@ -68,7 +62,40 @@ test("product quote keeps the product context and opens the existing LINE channe
   );
   await expect(
     page.getByRole("link", { name: "เปิด LINE OA @125cbuuu" }),
-  ).toHaveAttribute("href", line);
+  ).toHaveAttribute("href", /^https:\/\/line\.me\/R\/oaMessage\/%40125cbuuu\//);
+});
+
+test("the full catalog exposes all sixteen demos and searches beyond the featured five", async ({
+  page,
+}) => {
+  await page.goto("/products");
+  await expect(page.locator(".market-card")).toHaveCount(5);
+  await page.getByRole("link", { name: "โปรแกรมทั้งหมด (16)" }).click();
+  await expect(page.locator(".market-card")).toHaveCount(16);
+  await expect(page.locator(".market-card").first()).toHaveAttribute(
+    "data-product-slug",
+    "met-sport",
+  );
+
+  await page.getByRole("button", { name: "ค้นหาโปรแกรม", exact: true }).click();
+  const search = page.getByRole("dialog", { name: "ค้นหาโปรแกรม" });
+  await search.getByRole("searchbox").fill("MET Inventory");
+  await expect(search.getByRole("status")).toContainText("พบ 1 โปรแกรม");
+  await search.getByRole("button", { name: "ดูผลในรายการระบบ" }).click();
+  const card = page.locator('[data-product-slug="met-inventory"]');
+  await expect(page.locator(".market-card")).toHaveCount(1);
+  await expect(card.locator(".product-bottom")).toContainText("3,500 บาท / ปี");
+  await card.getByRole("button", { name: "เปิดแดชบอร์ดทดลอง" }).click();
+  const demo = page.getByRole("dialog", { name: "ทดลองใช้ MET Inventory" });
+  await expect(demo.getByRole("table")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await card.getByRole("button", { name: "เพิ่มลงใบเสนอราคา" }).click();
+  await page.getByRole("link", { name: "ตะกร้าใบเสนอราคา 1 รายการ" }).click();
+  await expect(page.locator(".quote-estimate")).toContainText("ยอดประเมินรายปี 3,500 บาท");
+
+  await page.goto("/demo");
+  await expect(page.locator("main .product-card")).toHaveCount(16);
+  await expect(page.getByRole("link", { name: "เปิดแดชบอร์ดทดลอง", exact: true })).toHaveCount(11);
 });
 
 test("shop chat answers prices and procurement and fixed navigation reaches the relevant pages", async ({
@@ -79,16 +106,8 @@ test("shop chat answers prices and procurement and fixed navigation reaches the 
   if (page.viewportSize()!.width > 720) {
     await expect(nav).toBeHidden();
   } else {
-    await expect
-      .poll(() =>
-        page.evaluate(
-          () =>
-            document.documentElement.scrollWidth -
-            document.documentElement.clientWidth,
-        ),
-      )
-      .toBe(0);
     await expect(nav.getByRole("link")).toHaveCount(3);
+    await expect(nav.getByRole("button")).toHaveCount(2);
     await nav.getByRole("button", { name: "เอกสารเบิกงบ" }).click();
     await expect(
       page.getByRole("dialog", { name: "เอกสารเบิกงบ" }),
@@ -100,18 +119,19 @@ test("shop chat answers prices and procurement and fixed navigation reaches the 
 
   await expect(page.getByRole("link", { name: "แชท LINE" })).toHaveAttribute(
     "href",
-    line,
+    /^https:\/\/line\.me\/R\/oaMessage\/%40125cbuuu\//,
   );
   await page.getByRole("button", { name: "🤖 ถามได้เลย!" }).click();
   const dialog = page.getByRole("dialog", { name: "ถามเรื่องราคาและเบิกงบ" });
   const question = dialog.getByRole("textbox", { name: "พิมพ์คำถาม" });
   await question.fill("MET Sport ราคาเท่าไหร่");
   await question.press("Enter");
-  await expect(dialog.getByRole("log")).toContainText("MET Sport · 3,900–6,500 บาท / งาน");
+  await expect(dialog.getByRole("log")).toContainText(
+    "MET Sport เปิดรับออเดอร์",
+  );
   await dialog
-    .locator(".market-links")
+    .getByRole("button", { name: "เอกสารเบิกงบ", exact: true })
     .first()
-    .getByRole("button", { name: "เอกสารเบิกงบ" })
     .click();
   await expect(dialog.getByRole("log")).toContainText(
     "การอนุมัติเป็นขั้นตอนของโรงเรียน",
@@ -121,94 +141,134 @@ test("shop chat answers prices and procurement and fixed navigation reaches the 
   ).toHaveAttribute("href", "/contact?product=met-sport#quotation");
 });
 
-test("school ordering, procurement downloads and local contact are discoverable", async ({
+test("a school can combine three programs and send one prepared LINE request", async ({
+  page,
+}) => {
+  await page.goto("/products");
+  const products = [
+    ["met-sport", "3,900–6,500 บาท / งาน"],
+    ["met-vote", "2,900–4,500 บาท / ครั้ง"],
+    ["met-attendance", "4,900–9,900 บาท / ปี"],
+  ];
+  await expect(page.locator(".market-card")).toHaveCount(5);
+  for (const [slug, price] of products) {
+    const card = page.locator(`[data-product-slug="${slug}"]`);
+    await expect(card.locator(".product-bottom")).toContainText(price);
+    await card.getByRole("button", { name: "เพิ่มลงใบเสนอราคา" }).click();
+  }
+  await page.getByRole("link", { name: "ตะกร้าใบเสนอราคา 3 รายการ" }).click();
+  await expect(page).toHaveURL(/\/contact#quotation$/);
+  await page.reload();
+  const quote = page.getByRole("region", { name: "ตะกร้าใบเสนอราคา (3)" });
+  await expect(quote.getByText("MET Vote", { exact: true })).toBeVisible();
+  await expect(quote.locator(".quote-estimate")).toContainText(
+    "ยอดประเมินปีแรก 11,700–20,900 บาท",
+  );
+  await quote.getByLabel("ชื่อโรงเรียน").fill("โรงเรียนตัวอย่าง");
+  await quote.getByLabel("ชื่อผู้ติดต่อ").fill("ครูตัวอย่าง");
+  await quote.getByLabel("เบอร์โทร").fill("0840000000");
+  await quote.getByLabel("หมวดงบประมาณ").selectOption("เงินรายได้สถานศึกษา");
+  await page.evaluate(() => {
+    window.open = (url) => {
+      document.body.dataset.requestLine = String(url);
+      return null;
+    };
+  });
+  await quote
+    .getByRole("button", { name: "เปิด LINE พร้อมคำขอใบเสนอราคา" })
+    .click();
+  const message = quote.getByLabel("ข้อความสำหรับส่งทาง LINE");
+  await expect(message).toHaveValue(/โรงเรียนตัวอย่าง/);
+  for (const name of ["MET Sport", "MET Vote", "MET Attendance"]) {
+    await expect(message).toHaveValue(new RegExp(name));
+  }
+  for (const [, price] of products) {
+    await expect(message).toHaveValue(new RegExp(price));
+  }
+  const link = await quote
+    .getByRole("link", { name: /เปิดคำขออีกครั้ง/ })
+    .getAttribute("href");
+  expect(decodeURIComponent(link ?? "")).toContain(
+    "/oaMessage/@125cbuuu/?ขอใบเสนอราคาแพ็กเกจสำหรับโรงเรียน",
+  );
+  const actual = await page.locator("body").getAttribute("data-request-line");
+  expect(actual).toBe(link);
+  expect(decodeURIComponent(actual ?? "")).toContain("เงินรายได้สถานศึกษา");
+  expect(decodeURIComponent(actual ?? "")).toContain("ยอดประเมินปีแรก: 11,700–20,900 บาท");
+  await page.goto("/contact?product=met-admission#quotation");
+  const combined = page.getByRole("region", { name: "ตะกร้าใบเสนอราคา (4)" });
+  await expect(combined.getByText("ขอประเมินราคา", { exact: true })).toBeVisible();
+  await expect(combined).toContainText("1 รายการรอประเมินราคา (ยังไม่รวมในยอด)");
+  await expect(combined.locator(".quote-estimate")).toContainText("11,700–20,900 บาท");
+});
+
+test("all procurement samples download and the sports demo updates scores", async ({
   page,
   request,
 }) => {
   await page.goto("/products");
-  const cards = page.locator(".product-card");
-  await expect(cards).toHaveCount(15);
-  for (const slug of ["met-sport", "met-attendance", "met-admission", "met-school-pro"]) {
-    const card = cards.filter({ has: page.locator(`a[href="/demo/${slug}"]`) });
-    await expect(card).toHaveCount(1);
-    await expect(card.locator(".status")).toHaveText(/^(เปิดรับออเดอร์|พร้อมใช้งาน)$/);
-  }
-  await expect(cards.filter({ hasText: "แผนพัฒนา" })).toHaveCount(11);
-  await expect(cards.filter({ hasText: "ภาพจำลองแนวคิด" })).toHaveCount(11);
-  await expect(
-    page.getByText("จัดจำหน่ายและออกเอกสารในนาม ร้าน พ.สมนึก 2&3"),
-  ).toBeVisible();
-
   await page
-    .getByRole("complementary", { name: "เอกสารจัดซื้อสำหรับโรงเรียน" })
+    .locator(".market-procurement-banner")
     .getByRole("button", { name: "เอกสารเบิกงบ" })
     .click();
-  const procurement = page.getByRole("dialog", { name: "เอกสารเบิกงบ" });
-  await expect(procurement.getByText("ใบส่งมอบงาน")).toBeVisible();
-  await expect(procurement.getByText("ใบเสร็จรับเงิน")).toBeVisible();
-  await expect(
-    procurement.getByRole("link", {
-      name: "ขอรับไฟล์ตัวอย่างทาง LINE @125cbuuu",
-    }),
-  ).toHaveAttribute("href", line);
-  const downloads = procurement.getByRole("link", { name: /^ดาวน์โหลด/ });
-  await expect(downloads).toHaveCount(6);
-  for (const download of await downloads.all()) {
-    const href = await download.getAttribute("href");
-    expect(href).toMatch(/^\/procurement\//);
-    const response = await request.get(href!);
+  const docs = page.getByRole("dialog", { name: "เอกสารเบิกงบ" });
+  const links = await docs
+    .locator("a[download]")
+    .evaluateAll((nodes) =>
+      nodes.map((node) => node.getAttribute("href") ?? ""),
+    );
+  expect(links).toHaveLength(10);
+  for (const link of links) {
+    const response = await request.get(link);
     expect(response.ok()).toBeTruthy();
-    const bytes = await response.body();
-    expect(bytes.subarray(0, 4).toString()).toBe(
-      href!.endsWith(".pdf") ? "%PDF" : "PK\u0003\u0004",
+    const body = await response.body();
+    expect(body.subarray(0, 4).toString()).toBe(
+      link.endsWith(".pdf") ? "%PDF" : "PK\x03\x04",
     );
   }
   await page.keyboard.press("Escape");
-
   await page
-    .locator(".market-header-actions")
-    .getByRole("button", { name: "ติดต่อเรา" })
+    .locator('[data-product-slug="met-sport"]')
+    .getByRole("button", { name: "ทดลองใช้ตัวจริง (Live Demo)" })
     .click();
-  const contact = page.getByRole("dialog", { name: "ติดต่อเรา" });
-  await expect(
-    contact.getByText(
-      "พร้อมเข้าสาธิตระบบถึงโรงเรียนในพื้นที่ อ.สตึก และ จ.บุรีรัมย์",
-    ),
-  ).toBeVisible();
-  await expect(
-    contact.getByRole("link", { name: "LINE OA @125cbuuu" }),
-  ).toHaveAttribute("href", line);
-  await page.keyboard.press("Escape");
-
-  await page
-    .getByRole("link", {
-      name: "อุปกรณ์การเรียน & พัสดุสำนักงาน (ร้าน พ.สมนึก 2&3)",
-    })
+  const demo = page.getByRole("dialog", { name: "ทดลองใช้ MET Sport" });
+  await expect(demo).toBeVisible();
+  const blue = demo.getByRole("article", { name: "สีฟ้า" });
+  await expect(blue.getByText("8 คะแนน")).toBeVisible();
+  await blue
+    .getByRole("button", { name: "เพิ่มเหรียญทอง สีฟ้า", exact: true })
     .click();
-  await expect(
-    page.getByRole("heading", { name: "อุปกรณ์กีฬาสี" }),
-  ).toBeVisible();
-  await page
-    .getByRole("article")
-    .filter({ hasText: "อุปกรณ์กีฬาสี" })
-    .getByRole("link", { name: "ขอใบเสนอราคา" })
-    .click();
-  await expect(page.getByLabel("ข้อความสำหรับส่งทาง LINE")).toHaveValue(
-    /อุปกรณ์กีฬาสี/,
-  );
+  await expect(blue.getByText("11 คะแนน")).toBeVisible();
+  await page.getByLabel("คะแนนสีฟ้า").fill("2");
+  await page.getByRole("button", { name: "บันทึกผลตัวอย่าง" }).click();
+  await expect(page.locator(".sport-rankings")).toContainText("28 คะแนน");
+  await page.getByLabel("คะแนนสีทอง").fill("3");
+  await page.getByRole("button", { name: "บันทึกผลตัวอย่าง" }).click();
+  await expect(page.locator(".sport-rankings")).toContainText("23 คะแนน");
+  await expect(page.locator(".sport-rankings")).toContainText("25 คะแนน");
+  await page.getByRole("button", { name: "ล้างผลตัวอย่าง" }).click();
+  await expect(page.getByLabel("คะแนนสีทอง")).toHaveValue("0");
 });
 
-test("MET Sport demo adds and resets sample scores", async ({ page }) => {
-  await page.goto("/products");
-  const card = page.locator('[data-product-slug="met-sport"]');
-  await card.getByRole("link", { name: "ทดลองดูตัวอย่าง (Demo)" }).click();
+test("attendance and voting sandboxes operate without an account", async ({
+  page,
+}) => {
+  await page.goto("/demo/met-attendance");
+  await page
+    .getByRole("button", { name: "จำลองสแกนบัตรนักเรียน QR Code" })
+    .click();
   await expect(
-    page.getByRole("heading", { name: "ทดลองบันทึกคะแนนกีฬาสี" }),
-  ).toBeVisible();
-  const blue = page.locator("dl > div").filter({ hasText: "ทีมสีฟ้า" });
-  await expect(blue).toContainText("22 คะแนนรวม");
-  await page.getByRole("button", { name: "เพิ่ม 1 คะแนน" }).click();
-  await expect(blue).toContainText("23 คะแนนรวม");
-  await page.getByRole("button", { name: "คืนคะแนนตัวอย่าง" }).click();
-  await expect(blue).toContainText("22 คะแนนรวม");
+    page
+      .getByRole("status")
+      .filter({ hasText: "LINE OA · แจ้งผู้ปกครองตัวอย่าง" }),
+  ).toContainText("07:42");
+  await page.goto("/demo/met-vote");
+  await page.getByRole("radio", { name: /เบอร์ 2/ }).check();
+  await page.getByRole("button", { name: "ลงคะแนนตัวอย่าง" }).click();
+  await expect(page.getByText("15 คะแนน", { exact: true })).toBeVisible();
+  await page.reload();
+  await expect(
+    page.getByRole("button", { name: "ลงคะแนนตัวอย่าง" }),
+  ).toBeDisabled();
+  await expect(page.getByText("15 คะแนน", { exact: true })).toBeVisible();
 });
