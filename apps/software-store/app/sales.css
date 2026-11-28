@@ -1,0 +1,40 @@
+.seller-details {
+  display: grid;
+  gap: 4px;
+  margin-block: 12px;
+  color: var(--muted);
+  font-style: normal;
+  font-size: 13px;
+}
+.seller-details strong,
+.seller-details a {
+  color: var(--fg);
+}
+.seller-details a {
+  text-decoration: underline;
+}
+
+.compare-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: end;
+}
+.compare-picker label {
+  flex: 1 1 210px;
+}
+.compare-scroll {
+  overflow: auto;
+  margin-block: 14px;
+}
+.compare-scroll table {
+  width: 100%;
+  min-width: 560px;
+  border-spacing: 0;
+}
+.compare-scroll :is(th, td) {
+  text-align: start;
+  vertical-align: top;
+  padding: 10px;
+  border-bottom: 1px solid var(--line);
+}

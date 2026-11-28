@@ -5,6 +5,7 @@ import { useSyncExternalStore } from "react";
 import { ClipboardList, Plus } from "lucide-react";
 
 const storageKey = "chaylueklab-quote-selection";
+const previousStorageKey = "chaylueklab-school-quotation";
 const changeEvent = "chaylueklab-quote-change";
 type Selection = Record<string, "service">;
 const empty: Selection = {};
@@ -13,7 +14,9 @@ let selection: Selection = empty;
 
 function readSelection() {
   try {
-    const raw = window.localStorage.getItem(storageKey);
+    const raw =
+      window.localStorage.getItem(storageKey) ??
+      window.localStorage.getItem(previousStorageKey);
     if (previousValue !== raw) {
       previousValue = raw;
       const saved: unknown = JSON.parse(raw ?? "{}");
@@ -21,7 +24,7 @@ function readSelection() {
         Object.entries(saved && typeof saved === "object" ? saved : {}).flatMap(
           ([slug, plan]) =>
             /^[a-z0-9-]{1,100}$/.test(slug) &&
-            (plan === "files" || plan === "service")
+            (plan === "files" || plan === "source" || plan === "service")
               ? [[slug, "service" as const]]
               : [],
         ),

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useState, useSyncExternalStore, type FormEvent } from "react";
 import { Vote } from "lucide-react";
 
 const candidates = [
@@ -9,35 +9,37 @@ const candidates = [
   { id: "3", name: "ทีมเพื่อนช่วยเพื่อน", votes: 9 },
 ];
 const voteKey = "chaylueklab:vote-demo:ballot";
+const voteChanged = "chaylueklab:vote-demo:changed";
+let tabVote = "";
 
 function savedVote() {
   try {
     const value = sessionStorage.getItem(voteKey);
-    return candidates.find(({ id }) => id === value)?.id ?? "";
+    return candidates.find(({ id }) => id === value)?.id ?? tabVote;
   } catch {
-    return "";
+    return tabVote;
   }
 }
 
+function subscribe(listener: () => void) {
+  window.addEventListener(voteChanged, listener);
+  return () => window.removeEventListener(voteChanged, listener);
+}
+
 export default function VoteDemo() {
-  const [submitted, setSubmitted] = useState("");
+  const submitted = useSyncExternalStore(subscribe, savedVote, () => "");
   const [choice, setChoice] = useState("");
-  const vote = useRef("");
-  useEffect(() => {
-    const saved = savedVote();
-    vote.current = saved;
-    setSubmitted(saved);
-  }, []);
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const recorded = vote.current || savedVote();
-    if (recorded || !candidates.some(({ id }) => id === choice)) return;
-    vote.current = choice;
+    if (savedVote() || !candidates.some(({ id }) => id === choice)) return;
+    tabVote = choice;
     try {
       sessionStorage.setItem(voteKey, choice);
-    } catch {}
-    setSubmitted(choice);
+    } catch {
+      // The current tab can still retain the ballot in memory.
+    }
+    window.dispatchEvent(new Event(voteChanged));
   }
 
   return (

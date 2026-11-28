@@ -84,6 +84,11 @@ export default async function Products({
         <p className="muted">เลือกเครื่องมือที่เหมาะกับโรงเรียนของคุณ</p>
       </div>
       <QuoteCartLink />
+      {!supplies && (
+        <Link className="btn ghost" href="/compare">
+          เปรียบเทียบโปรแกรม
+        </Link>
+      )}
       <nav className="market-catalog-tabs" aria-label="ประเภทสินค้า">
         <Link
           href="/products"

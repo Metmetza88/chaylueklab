@@ -3,6 +3,7 @@ import "./premium.css";
 import "./marketplace.css";
 import "./school-store-visual.css";
 import "./dashboard-samples.css";
+import "./sales.css";
 import { schoolCatalog } from "@/lib/school-offers";
 import MarketplaceDock, {
   MarketplaceHeader,

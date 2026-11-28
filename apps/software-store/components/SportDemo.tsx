@@ -1,10 +1,11 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { CalendarDays, Flag, RotateCcw, Trophy } from "lucide-react";
+import { CalendarDays, Download, Flag, RotateCcw, Trophy } from "lucide-react";
 import Link from "next/link";
 import MedalDemo from "./MedalDemo";
 import { quoteHref, sportSlug } from "@/lib/marketplace";
+import { downloadCsv } from "@/lib/csv";
 
 const teams = [
   { name: "สีฟ้า", points: 25 },
@@ -165,6 +166,17 @@ export default function SportDemo() {
         </form>
         <p role="status">{notice}</p>
         <div className="market-links">
+          <button
+            type="button"
+            onClick={() =>
+              downloadCsv("met-sport-demo.csv", [
+                ["อันดับ", "คณะสี", "คะแนน"],
+                ...rankings.map(({ name, points }, index) => [index + 1, name, points]),
+              ])
+            }
+          >
+            <Download size={16} /> ดาวน์โหลดสรุป CSV
+          </button>
           <button
             type="button"
             onClick={() => {

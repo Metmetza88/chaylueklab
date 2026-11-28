@@ -9,6 +9,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     "/products",
     catalogHref,
     "/categories",
+    "/compare",
     "/demo",
     "/contact",
     "/guide",

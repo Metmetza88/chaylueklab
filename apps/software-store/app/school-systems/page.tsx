@@ -9,6 +9,9 @@ import {
   Globe2,
   School,
 } from "lucide-react";
+import HomeFeatures from "@/components/HomeFeatures";
+import SellerDetails from "@/components/SellerDetails";
+import { catalogHref, quoteHref } from "@/lib/marketplace";
 import styles from "./school-systems.module.css";
 
 export const metadata: Metadata = {
@@ -18,6 +21,17 @@ export const metadata: Metadata = {
 };
 
 const modules = [
+  {
+    name: "กีฬาสีและกิจกรรม",
+    description:
+      "ทดลองจัดการคะแนนและดูอันดับคณะสีด้วยข้อมูลสมมติ ขอประเมินความพร้อมสำหรับงานจริง",
+    demo: "met-sport",
+  },
+  {
+    name: "เลือกตั้งสภานักเรียน",
+    description: "สอบถามขอบเขตงานและการตรวจสิทธิ์ผู้ลงคะแนนก่อนจัดโครงการ",
+    demo: "met-vote",
+  },
   {
     name: "รับสมัครและมอบตัว",
     description:
@@ -134,6 +148,36 @@ export default function SchoolSystems() {
         </div>
       </section>
 
+      <HomeFeatures />
+      <section className={styles.section} id="packages">
+        <h2>เลือกแพ็กเกจโรงเรียน</h2>
+        <div className={styles.procurement}>
+          <article>
+            <h3>ราคาแยกตามโปรแกรม</h3>
+            <p>ดูราคาและรอบค่าบริการของแต่ละระบบ หรือขอประเมินตามขอบเขตงาน</p>
+            <Link className="btn ghost" href={catalogHref}>
+              ดูโปรแกรมและราคา
+            </Link>
+          </article>
+          <article>
+            <h3>พร้อมติดตั้งและเอกสารจัดซื้อ</h3>
+            <p>
+              ตั้งค่าโลโก้ นำเข้าข้อมูลจากไฟล์ DMC ที่โรงเรียนจัดเตรียม อบรม
+              และเตรียมเอกสารตามขอบเขตในใบเสนอราคา
+            </p>
+            <Link className="btn ghost" href={quoteHref()}>
+              ขอประเมินการติดตั้ง
+            </Link>
+          </article>
+          <article>
+            <h3>ชุดหลายระบบ</h3>
+            <p>เลือกหลายรายการและสรุปความต้องการเป็นคำขอใบเสนอราคาเดียว</p>
+            <Link className="btn ghost" href="/compare">
+              เปรียบเทียบและเลือก
+            </Link>
+          </article>
+        </div>
+      </section>
       <section className={styles.section} id="procurement">
         <h2>ราคา เอกสารจัดซื้อ และโดเมนโรงเรียน</h2>
         <div className={styles.procurement}>
@@ -243,10 +287,11 @@ export default function SchoolSystems() {
             และงานที่อยากเริ่มในเทอมถัดไป
           </p>
         </div>
-        <Link className="btn" href="/contact">
+        <Link className="btn" href={quoteHref()}>
           ปรึกษาและขอใบเสนอราคา <ArrowRight size={16} />
         </Link>
       </section>
+      <SellerDetails />
     </div>
   );
 }

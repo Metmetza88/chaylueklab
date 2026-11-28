@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import SchoolDemo from "@/components/SchoolDemo";
 import SportDemo from "@/components/SportDemo";
@@ -18,6 +19,7 @@ export default async function Page({
       <>
         <LiveDemoBanner name="MET Sport" slug={slug} />
         <SportDemo />
+        <Link href="/demo">ดูเดโมทั้งหมด</Link>
       </>
     );
   if (slug === "met-attendance")
