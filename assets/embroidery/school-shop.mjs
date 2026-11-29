@@ -270,30 +270,61 @@ async function resultBytes(result, format) {
 }
 
 const markup =
-  '<div class="modal-header"><h2>งานปักชื่อและออเดอร์</h2><button id="shop-close" type="button" aria-label="ปิด">×</button></div>' +
+  '<div class="modal-header"><h2 id="shop-title">งานปักชื่อและออเดอร์</h2><button id="shop-close" type="button" aria-label="ปิด">×</button></div>' +
   '<div class="shop-body"><nav class="shop-tabs" aria-label="งานร้านปัก">' +
   '<button data-shop-tab="quick">ปักชื่อคนเดียว</button><button data-shop-tab="roster">นำเข้า Excel</button>' +
   '<details id="shop-menu"><summary>งานอื่น</summary><div class="shop-controls"><button data-shop-tab="orders">ออเดอร์</button><button data-shop-tab="dashboard">ภาพรวม</button><button data-shop-tab="machine">ตั้งค่าเครื่องปัก</button></div></details></nav>' +
-  '<section data-shop-panel="quick">' +
-  '<label class="shop-name-field">ชื่อที่ต้องการปัก<textarea id="shop-name" rows="2" maxlength="220" spellcheck="false" placeholder="ชื่อและนามสกุล"></textarea></label>' +
-  '<div class="shop-controls"><button id="shop-preview" class="primary">ดูตัวอย่างลายปัก</button><button id="shop-export" disabled>ดาวน์โหลด DST</button></div>' +
-  '<canvas id="shop-canvas" aria-label="ตัวอย่างจากฝีเข็มที่เข้ารหัสแล้ว" hidden></canvas><p id="shop-metrics" hidden></p>' +
-  '<button id="shop-edit" hidden disabled>เปิดในตัวแก้ไขลายปัก</button>' +
-  '<details class="shop-options" id="shop-options"><summary>ขนาด สีด้าย และแม่แบบโรงเรียน</summary><div class="shop-grid">' +
-  '<label>แม่แบบโรงเรียน<select id="shop-template"></select></label><button id="shop-save-template">บันทึกแม่แบบ</button>' +
-  '<label>โรงเรียน<input id="shop-school" maxlength="80"></label><label>ตัวย่อโรงเรียน<input id="shop-abbreviation" maxlength="32"></label>' +
-  '<label>ตำแหน่งบนเสื้อ<input id="shop-position" maxlength="60" placeholder="เช่น อกซ้าย"></label><label>จำนวนจุด<input id="shop-dots" type="number" min="0" max="8" value="1"></label>' +
-  '<label>ตำแหน่งจุด<select id="shop-dot-side"><option value="right">ท้ายข้อความ</option><option value="below">ใต้ข้อความ</option></select></label>' +
-  '<label>แบบตัวอักษร<select id="shop-font"><option value="sans">Noto Sans Thai</option><option value="serif">Noto Serif Thai</option></select></label>' +
-  '<label>กว้าง (มม.)<input id="shop-width" type="number" min="10" max="119" step=".1" value="68"></label>' +
-  '<label>สูง (มม.)<input id="shop-height" type="number" min="3" max="119" step=".1" value="12"></label>' +
-  '<label>ระยะตัวอักษร (มม.)<input id="shop-spacing" type="number" min="0" max="4" step=".1" value="0"></label>' +
-  '<label>สีด้าย<input id="shop-color" type="color" value="#183b39"></label>' +
-  '<label>แนวฝีเข็ม<select id="shop-stitch"><option value="tatami">Fill / Tatami</option><option value="running">Running</option></select></label>' +
-  '<label>ระยะห่างแถว (มม.)<input id="shop-density" type="number" min=".3" max="1.2" step=".05" value=".45"></label>' +
-  '<label>องศาฝีเข็ม<input id="shop-angle" type="number" min="-180" max="180" step="1" value="30"></label>' +
-  '<label>รูปแบบส่งออก<select id="shop-format"><option value="dst">DST · Tajima</option><option value="pes">PES</option><option value="jef">JEF</option><option value="png">PNG Preview</option></select></label></div>' +
-  '<p>รองรับข้อความสูงสุด 3 บรรทัด ภาพตัวอักษรจะส่งไปคำนวณฝีเข็มกับ API ของ Studio</p></details></section>' +
+  `<section data-shop-panel="quick">
+    <div class="shop-quick">
+      <div class="shop-quick-input">
+        <label for="shop-name">ชื่อหรือข้อความปัก</label>
+        <textarea id="shop-name" rows="2" maxlength="220" spellcheck="false" placeholder="เช่น สมใจ ใจดี" aria-describedby="shop-name-help"></textarea>
+        <p id="shop-name-help">สูงสุด 3 บรรทัด · ส่งเป็นภาพเพื่อคำนวณฝีเข็ม</p>
+        <label for="shop-template">แม่แบบโรงเรียน <span>(ถ้ามี)</span></label>
+        <select id="shop-template"></select>
+        <button id="shop-preview" class="primary">ดูตัวอย่าง</button>
+      </div>
+      <div class="shop-result" id="shop-result">
+        <h3>ตัวอย่างฝีเข็ม</h3>
+        <div class="shop-preview-stage">
+          <p id="shop-preview-empty">กดดูตัวอย่างเพื่อแสดงลายปัก</p>
+          <canvas id="shop-canvas" aria-label="ตัวอย่างจากฝีเข็มที่เข้ารหัสแล้ว" hidden></canvas>
+        </div>
+        <p id="shop-metrics"></p>
+        <div id="shop-preview-feedback"></div>
+        <div class="shop-controls">
+          <button id="shop-export" class="primary" disabled>ดาวน์โหลด DST</button>
+          <button id="shop-edit" disabled hidden>เปิดในตัวแก้ไขลายปัก</button>
+        </div>
+      </div>
+    </div>
+    <details class="shop-options" id="shop-options">
+      <summary><span>ปรับขนาด สี และฝีเข็ม</span><span id="shop-setting-summary"></span></summary>
+      <div class="shop-grid">
+        <label>กว้าง (มม.)<input id="shop-width" type="number" min="10" max="119" step=".1" value="68"></label>
+        <label>สูง (มม.)<input id="shop-height" type="number" min="3" max="119" step=".1" value="12"></label>
+        <label>สีด้าย<input id="shop-color" type="color" value="#183b39"></label>
+        <label>รูปแบบไฟล์<select id="shop-format"><option value="dst">DST · Tajima</option><option value="pes">PES</option><option value="jef">JEF</option><option value="png">PNG Preview</option></select></label>
+        <label>แบบตัวอักษร<select id="shop-font"><option value="sans">Noto Sans Thai</option><option value="serif">Noto Serif Thai</option></select></label>
+        <label>ระยะตัวอักษร (มม.)<input id="shop-spacing" type="number" min="0" max="4" step=".1" value="0"></label>
+        <label>จำนวนจุด<input id="shop-dots" type="number" min="0" max="8" value="1"></label>
+        <label>ตำแหน่งจุด<select id="shop-dot-side"><option value="right">ท้ายข้อความ</option><option value="below">ใต้ข้อความ</option></select></label>
+        <label>แนวฝีเข็ม<select id="shop-stitch"><option value="tatami">Fill / Tatami</option><option value="running">Running</option></select></label>
+        <label>ระยะห่างแถว (มม.)<input id="shop-density" type="number" min=".3" max="1.2" step=".05" value=".45"></label>
+        <label>องศาฝีเข็ม<input id="shop-angle" type="number" min="-180" max="180" step="1" value="30"></label>
+      </div>
+    </details>
+    <details class="shop-options">
+      <summary><span>ตั้งค่าแม่แบบโรงเรียน</span></summary>
+      <div class="shop-grid">
+        <label>โรงเรียน<input id="shop-school" maxlength="80"></label>
+        <label>ตัวย่อโรงเรียน<input id="shop-abbreviation" maxlength="32"></label>
+        <label>ตำแหน่งบนเสื้อ<input id="shop-position" maxlength="60" placeholder="เช่น อกซ้าย"></label>
+      </div>
+      <div class="shop-controls"><button id="shop-save-template">บันทึกแม่แบบ</button></div>
+      <p id="shop-template-status" role="status"></p>
+    </details>
+  </section>` +
   '<section data-shop-panel="roster" hidden>' +
   '<label class="shop-file-field">เลือกไฟล์รายชื่อ<input id="shop-upload" type="file" accept=".xlsx,.csv,.txt,.pdf,image/jpeg,image/png"></label>' +
   '<p>ใช้ชีตแรกของ Excel หรือเลือก CSV, TXT, PDF และรูปถ่าย</p>' +
@@ -319,10 +350,11 @@ const markup =
 export function initSchoolShop(openDesign) {
   const shop = document.createElement("dialog");
   shop.id = "school-shop";
-  shop.setAttribute("aria-label", "งานปักชื่อและออเดอร์");
+  shop.setAttribute("aria-labelledby", "shop-title");
   shop.innerHTML = markup;
   document.body.append(shop);
   const $ = (id) => shop.querySelector("#shop-" + id);
+  const quickPanel = shop.querySelector('[data-shop-panel="quick"]');
   const val = (id) => $(id).value.trim();
   const number = (id) => {
     const field = $(id);
@@ -333,11 +365,11 @@ export function initSchoolShop(openDesign) {
   const status = (message) => {
     $("status").textContent = message;
   };
-  const run = (fn) => async () => {
+  const run = (fn, report = status) => async () => {
     try {
       await fn();
     } catch (err) {
-      status(err.message);
+      report(err.message);
     }
   };
   const changeTab = (name) => {
@@ -349,6 +381,8 @@ export function initSchoolShop(openDesign) {
         String(button.dataset.shopTab === name),
       );
     status("");
+    if (name === "quick") $("preview-feedback").append($("status"));
+    else shop.querySelector(".shop-body").append($("status"));
     shop.scrollTop = 0;
   };
   const templateFields = [
@@ -384,6 +418,14 @@ export function initSchoolShop(openDesign) {
     [abbreviation, ...name.split(/\r?\n/).map((line) => line.trim())].filter(
       Boolean,
     );
+  const updateQuickSummary = () => {
+    const format = val("format").toUpperCase();
+    const dimensions = val("width") && val("height")
+      ? val("width") + " × " + val("height") + " มม. · "
+      : "";
+    $("setting-summary").textContent = dimensions + format;
+    $("export").textContent = "ดาวน์โหลด " + format;
+  };
   let rows = [],
     selected = [],
     result = null,
@@ -396,9 +438,8 @@ export function initSchoolShop(openDesign) {
     $("edit").disabled = true;
     $("edit").hidden = true;
     $("canvas").hidden = true;
-    $("metrics").hidden = true;
+    $("preview-empty").hidden = false;
     $("metrics").textContent = "";
-    $("export").textContent = "ดาวน์โหลด " + val("format").toUpperCase();
   };
   const noBatch = () => {
     batchFile = null;
@@ -406,9 +447,18 @@ export function initSchoolShop(openDesign) {
     $("batch").disabled = !selected.some(Boolean);
   };
   const updateTemplates = () => {
-    $("template").replaceChildren(new Option("เลือกแม่แบบ", ""));
-    for (const { school } of localList(templateKey))
-      $("template").add(new Option(school, school));
+    const select = $("template");
+    const current = select.value;
+    const templates = localList(templateKey);
+    select.replaceChildren(
+      new Option(
+        templates.length ? "เลือกแม่แบบ" : "ยังไม่มีแม่แบบในเครื่องนี้",
+        "",
+      ),
+      ...templates.map(({ school }) => new Option(school, school)),
+    );
+    select.disabled = templates.length === 0;
+    if (templates.some(({ school }) => school === current)) select.value = current;
   };
   const updateRoster = () => {
     const issues = rosterIssues(rows);
@@ -544,7 +594,9 @@ export function initSchoolShop(openDesign) {
     button.onclick = () => changeTab(button.dataset.shopTab);
   const openShop = (tab) => {
     updateTemplates();
+    updateQuickSummary();
     updateOrders();
+    $("menu").open = false;
     changeTab(tab);
     shop.showModal();
   };
@@ -562,6 +614,9 @@ export function initSchoolShop(openDesign) {
     $("options").querySelector("summary").focus();
   };
   $("close").onclick = () => shop.close();
+  const templateStatus = (message) => {
+    $("template-status").textContent = message;
+  };
   $("save-template").onclick = run(() => {
     const school = val("school");
     if (!school) throw new Error("กรอกชื่อโรงเรียนก่อนบันทึกแม่แบบ");
@@ -577,8 +632,8 @@ export function initSchoolShop(openDesign) {
     ]);
     updateTemplates();
     $("template").value = school;
-    status("บันทึกแม่แบบบนเครื่องแล้ว");
-  });
+    templateStatus("บันทึกแม่แบบบนเครื่องแล้ว");
+  }, templateStatus);
   $("template").onchange = run(() => {
     const template = localList(templateKey).find(
       (entry) => entry.school === val("template"),
@@ -589,6 +644,7 @@ export function initSchoolShop(openDesign) {
       $(field).value = template.settings[field];
     noFile();
     noBatch();
+    updateQuickSummary();
   });
   for (const field of shop.querySelectorAll(
     '[data-shop-panel="quick"] input, [data-shop-panel="quick"] select, [data-shop-panel="machine"] input, #shop-name',
@@ -596,17 +652,23 @@ export function initSchoolShop(openDesign) {
     field.addEventListener("input", () => {
       noFile();
       noBatch();
+      if (!busy && !quickPanel.hidden) status("");
     });
   }
+  for (const field of ["width", "height", "format"])
+    $(field).addEventListener("input", updateQuickSummary);
+
   $("preview").onclick = run(async () => {
     if (busy) return;
     const lines = textLines(val("name"), val("abbreviation"));
     if (!lines.length) {
       $("name").focus();
-      throw new Error("พิมพ์ชื่อหรือข้อความที่ต้องการปัก");
+      throw new Error("กรอกชื่อหรือข้อความที่ต้องการปัก");
     }
     const settings = getSettings();
     busy = true;
+    $("preview").disabled = true;
+    $("preview").textContent = "กำลังสร้างตัวอย่าง…";
     noFile();
     status("กำลังแปลงและตรวจฝีเข็ม");
     const snapshot = JSON.stringify([lines, settings]);
@@ -626,6 +688,7 @@ export function initSchoolShop(openDesign) {
       const { metrics } = result;
       drawStitches($("canvas"), result);
       $("canvas").hidden = false;
+      $("preview-empty").hidden = true;
       $("metrics").textContent =
         metrics.width_mm +
         " × " +
@@ -634,7 +697,7 @@ export function initSchoolShop(openDesign) {
         metrics.stitch_count +
         " ฝีเข็ม · " +
         metrics.thread_colors +
-        " สี · Jump " +
+        " สี · จุดกระโดด " +
         metrics.jump_count +
         " · ฝีเข็มสั้น " +
         metrics.short_stitches;
@@ -646,10 +709,13 @@ export function initSchoolShop(openDesign) {
       $("export").disabled = false;
       $("edit").disabled = false;
       $("edit").hidden = false;
-      $("metrics").hidden = false;
       status("ตรวจไฟล์แล้ว กรุณาตรวจสระ วรรณยุกต์ และเส้นเล็กในภาพจำลอง");
+      if (shop.open && !quickPanel.hidden)
+        $("result").scrollIntoView({ block: "nearest" });
     } finally {
       busy = false;
+      $("preview").disabled = false;
+      $("preview").textContent = "ดูตัวอย่าง";
     }
   });
   $("export").onclick = () => {

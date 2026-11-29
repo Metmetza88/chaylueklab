@@ -141,24 +141,62 @@ for (const [label, browserType, options] of [
       await file.saveAs(path);
       return readFile(path);
     };
-    assert.equal(await shop.locator("#shop-name").isVisible(), true);
+    for (const id of ["name", "preview"]) {
+      const inView = await shop.locator("#shop-" + id).evaluate((field) => {
+        const fieldBox = field.getBoundingClientRect();
+        const dialogBox = field.closest("dialog").getBoundingClientRect();
+        return (
+          fieldBox.top >= dialogBox.top && fieldBox.bottom <= dialogBox.bottom
+        );
+      });
+      assert.equal(inView, true, id + " should fit before scrolling");
+    }
     assert.equal(await shop.locator("#shop-width").isVisible(), false);
     assert.equal(await shop.locator("#shop-export").isDisabled(), true);
-    await shop.locator("#shop-options summary").click();
+    assert.equal(await shop.locator("#shop-template").isDisabled(), true);
+    assert.match(
+      await shop.locator("#shop-template").textContent(),
+      /ยังไม่มีแม่แบบ/,
+    );
+    await click("preview");
+    await waitStatus("กรอกชื่อหรือข้อความ");
+    await shop.getByText("ตั้งค่าแม่แบบโรงเรียน", { exact: true }).click();
     await fill("school", "โรงเรียนทดสอบ");
     await fill("abbreviation", "ร.ท.");
     await click("save-template");
-    await shop.locator("#shop-options summary").click();
+    assert.match(
+      await shop.locator("#shop-template-status").textContent(),
+      /บันทึกแม่แบบ/,
+    );
+    assert.equal(
+      await shop.locator("#shop-template").inputValue(),
+      "โรงเรียนทดสอบ",
+    );
+    await shop.getByText("ตั้งค่าแม่แบบโรงเรียน", { exact: true }).click();
     await fill("name", "ปิ่นทดสอบ\nAlice Example");
     await click("preview");
     await waitStatus("ตรวจไฟล์แล้ว");
     assert.equal(await shop.locator("#shop-canvas").isVisible(), true);
     assert.equal((await download("export")).subarray(0, 3).toString(), "LA:");
+    await shop.getByText("ปรับขนาด สี และฝีเข็ม", { exact: true }).click();
+    const format = shop.locator("#shop-format");
+    await format.selectOption("pes");
+    assert.equal(
+      await shop.locator("#shop-export").textContent(),
+      "ดาวน์โหลด PES",
+    );
+    assert.equal(await shop.locator("#shop-export").isDisabled(), true);
+    assert.equal(await shop.locator("#shop-canvas").isVisible(), false);
+    await format.selectOption("dst");
+    await shop.getByText("ปรับขนาด สี และฝีเข็ม", { exact: true }).click();
     await click("close");
     await page.locator("#open-school-roster").click();
     assert.equal(await shop.locator("#shop-upload").isVisible(), true);
     assert.equal(await shop.locator("#shop-paste").isVisible(), false);
     assert.equal(await shop.locator("#shop-batch").isDisabled(), true);
+    await click("batch-settings");
+    assert.equal(await shop.locator("#shop-width").isVisible(), true);
+    await tab("roster").click();
     const load = (name, mimeType, buffer) =>
       shop.locator("#shop-upload").setInputFiles({ name, mimeType, buffer });
     await load(
