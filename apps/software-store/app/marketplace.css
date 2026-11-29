@@ -851,6 +851,9 @@ html:has(.market-dialog[open]) {
   margin-top: auto;
 }
 
+.sport-demo.section {
+  padding-block: 22px 36px;
+}
 .sport-demo-board {
   padding: clamp(14px, 3vw, 34px);
   border: 1px solid #325d92;
@@ -878,30 +881,21 @@ html:has(.market-dialog[open]) {
 .sport-demo-header .eyebrow {
   color: #bdcfe7;
 }
-.sport-stats {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: clamp(5px, 1.5vw, 14px);
-  margin: 18px 0;
+.sport-demo-header p {
+  margin: 6px 0 0;
 }
-.sport-stats > div,
 .sport-panel {
-  padding: clamp(8px, 1.8vw, 18px);
+  min-width: 0;
+  padding: clamp(12px, 1.8vw, 18px);
   background: #152f4e;
   border: 1px solid #34557a;
   border-radius: 11px;
 }
-.sport-stats strong {
-  display: block;
-  font-size: 1.4rem;
-}
-.sport-stats svg {
-  color: #f2cb82;
-}
 .sport-workspace {
   display: grid;
-  grid-template-columns: 1.5fr 1fr;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
   gap: 12px;
+  margin-top: 16px;
 }
 .sport-panel h2 {
   color: #eaf3ff;
@@ -946,20 +940,62 @@ html:has(.market-dialog[open]) {
   float: right;
   color: #f2cb82;
 }
-.sport-score-entry {
-  margin-top: 14px;
+.sport-match-picker,
+.sport-share-text {
+  display: grid;
+  gap: 5px;
+  margin-bottom: 12px;
+}
+.sport-match-picker > span {
+  font-weight: 650;
+  font-size: 1.15rem;
+}
+.sport-match-picker select,
+.sport-score-form :is(input, button),
+.sport-panel > button {
+  min-height: 44px;
 }
 .sport-score-form {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   align-items: flex-end;
   gap: 9px;
 }
 .sport-score-form label {
-  flex: 1 1 115px;
+  min-width: 0;
 }
 .sport-score-form input {
   width: 100%;
+}
+.sport-score-form button {
+  grid-column: 1 / -1;
+}
+.sport-status {
+  margin: 0;
+  color: #e4f4c9;
+}
+.sport-status:not(:empty) {
+  margin-top: 8px;
+}
+.sport-hint {
+  margin: 6px 0 8px;
+  color: #bdcfe7;
+  font-size: 0.9rem;
+}
+.sport-schedule,
+.sport-export {
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid #34557a;
+}
+.sport-schedule summary,
+.sport-export summary {
+  cursor: pointer;
+  min-height: 38px;
+  color: #d9e7fc;
+}
+.sport-demo-actions {
+  margin-top: 10px;
 }
 @media (max-width: 600px) {
   .sport-workspace {

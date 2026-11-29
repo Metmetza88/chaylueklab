@@ -1,13 +1,40 @@
 import { expect, test } from "@playwright/test";
 
-test("sports results can be exported from the live demo", async ({ page }) => {
+test("sports results are readable on screen, shareable as text, and exportable as CSV", async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "share", {
+      configurable: true,
+      value: async ({ text }: ShareData) => {
+        document.body.dataset.sharedRanking = text;
+      },
+    });
+  });
   await page.goto("/demo/met-sport");
+  await expect(page.getByLabel("คะแนนสีฟ้า")).toHaveValue("");
+  await expect(page.getByLabel("คะแนนสีทอง")).toHaveValue("");
+  await page.getByRole("button", { name: "บันทึกผลตัวอย่าง" }).click();
+  await expect(page.locator(".sport-rankings")).toContainText("25 คะแนน");
   await page.getByLabel("คะแนนสีฟ้า").fill("10");
+  await page.getByLabel("คะแนนสีทอง").fill("0");
   await page.getByRole("button", { name: "บันทึกผลตัวอย่าง" }).click();
   await expect(page.locator(".sport-rankings")).toContainText("28 คะแนน");
+  await expect(page.getByText(/บันทึกผล สีฟ้า 10–0 สีทอง แล้ว/)).toBeVisible();
+  await page.getByRole("button", { name: "แชร์สรุปอันดับ" }).click();
+  await expect(page.locator("body")).toHaveAttribute(
+    "data-shared-ranking",
+    /1\. สีฟ้า — 28 คะแนน/,
+  );
+  const csv = page.getByRole("button", { name: "ดาวน์โหลดสรุป CSV" });
+  await expect(csv).toBeHidden();
+  await page.getByText("ส่งออกสำหรับ Excel / Numbers", { exact: true }).click();
   const download = page.waitForEvent("download");
-  await page.getByRole("button", { name: "ดาวน์โหลดสรุป CSV" }).click();
+  await csv.click();
   expect((await download).suggestedFilename()).toBe("met-sport-demo.csv");
+
+  await page.getByLabel("เลือกการแข่งขัน").selectOption("1");
+  await expect(page.getByLabel("คะแนนสีเขียว")).toHaveValue("");
+  await page.getByLabel("เลือกการแข่งขัน").selectOption("0");
+  await expect(page.getByLabel("คะแนนสีฟ้า")).toHaveValue("10");
 });
 
 test("a previous quote selection uses the current package rates after upgrade", async ({ page }) => {

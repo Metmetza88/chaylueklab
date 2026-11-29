@@ -1,7 +1,7 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
-import { CalendarDays, Download, Flag, RotateCcw, Trophy } from "lucide-react";
+import { useRef, useState, type FormEvent } from "react";
+import { Download, RotateCcw, Share2, Trophy } from "lucide-react";
 import Link from "next/link";
 import MedalDemo from "./MedalDemo";
 import { quoteHref, sportSlug } from "@/lib/marketplace";
@@ -24,6 +24,9 @@ export default function SportDemo() {
   const [eventIndex, setEventIndex] = useState(0);
   const [attempt, setAttempt] = useState(0);
   const [notice, setNotice] = useState("");
+  const [shareNotice, setShareNotice] = useState("");
+  const [showShareText, setShowShareText] = useState(false);
+  const matchPicker = useRef<HTMLSelectElement>(null);
   const event = matches[eventIndex];
   const rankings = teams
     .map((team, index) => ({
@@ -42,12 +45,28 @@ export default function SportDemo() {
       }, team.points),
     }))
     .sort((a, b) => b.points - a.points);
+  const completed = Object.keys(results).length;
+  const summary = [
+    "MET Sport · สรุปอันดับกีฬาสี (ข้อมูลตัวอย่าง)",
+    `บันทึกผลแล้ว ${completed} / ${matches.length} คู่`,
+    ...rankings.map(
+      ({ name, points }, index) => `${index + 1}. ${name} — ${points} คะแนน`,
+    ),
+  ].join("\n");
 
-  function record(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const data = new FormData(event.currentTarget);
-    const home = Number(data.get("home"));
-    const away = Number(data.get("away"));
+  function selectMatch(index: number) {
+    setEventIndex(index);
+    setNotice("");
+  }
+
+  function record(submit: FormEvent<HTMLFormElement>) {
+    submit.preventDefault();
+    const data = new FormData(submit.currentTarget);
+    const homeInput = data.get("home");
+    const awayInput = data.get("away");
+    if (!homeInput || !awayInput) return;
+    const home = Number(homeInput);
+    const away = Number(awayInput);
     if (
       [home, away].some(
         (score) => !Number.isInteger(score) || score < 0 || score > 99,
@@ -55,7 +74,28 @@ export default function SportDemo() {
     )
       return;
     setResults((previous) => ({ ...previous, [eventIndex]: { home, away } }));
-    setNotice("บันทึกผลตัวอย่างแล้ว ตารางคะแนนอัปเดตเรียบร้อย");
+    setShareNotice("");
+    setNotice(
+      `บันทึกผล ${teams[event.home].name} ${home}–${away} ${teams[event.away].name} แล้ว อันดับอัปเดตแล้ว`,
+    );
+  }
+
+  async function shareRanking() {
+    if (typeof navigator.share === "function") {
+      try {
+        await navigator.share({ text: summary });
+        return;
+      } catch (error) {
+        if (error instanceof Error && error.name === "AbortError") return;
+      }
+    }
+    try {
+      await navigator.clipboard.writeText(summary);
+      setShareNotice("คัดลอกสรุปอันดับแล้ว วางในแชท LINE ได้เลย");
+    } catch {
+      setShowShareText(true);
+      setShareNotice("แตะช่องสรุปด้านล่างเพื่อเลือกและคัดลอกข้อความ");
+    }
   }
 
   return (
@@ -66,58 +106,71 @@ export default function SportDemo() {
           <div>
             <span className="eyebrow">MET SPORT · INTERACTIVE DEMO</span>
             <h1>ศูนย์จัดการแข่งขันกีฬาสี</h1>
-            <p>โรงเรียนตัวอย่าง · ข้อมูลสมมติ · ผลที่ทดลองอยู่ในแท็บนี้</p>
+            <p>กรอกผลแข่งครั้งเดียว ระบบรวมคะแนนและจัดอันดับคณะสีให้ทันที</p>
+            <p>เดโมใช้ข้อมูลสมมติ คะแนนตัวอย่างเริ่มใหม่เมื่อโหลดหน้าอีกครั้ง</p>
           </div>
         </header>
-        <div className="sport-stats">
-          <div>
-            <Flag size={19} />
-            <strong>{teams.length}</strong>
-            <small>ทีมสี</small>
-          </div>
-          <div>
-            <CalendarDays size={19} />
-            <strong>{matches.length}</strong>
-            <small>รายการแข่ง</small>
-          </div>
-          <div>
-            <Trophy size={19} />
-            <strong>{Object.keys(results).length}</strong>
-            <small>บันทึกผลแล้ว</small>
-          </div>
-        </div>
         <div className="sport-workspace">
-          <div className="sport-panel">
-            <h2>ตารางแข่งขัน</h2>
-            <div className="sport-matches">
-              {matches.map((match, index) => (
-                <button
-                  type="button"
-                  key={match.title}
-                  aria-pressed={eventIndex === index}
-                  onClick={() => {
-                    setEventIndex(index);
-                    setNotice("");
-                  }}
-                >
-                  <span>
-                    <small>{match.time} น.</small>
-                    <strong>{match.title}</strong>
-                    <small>
-                      {teams[match.home].name} พบ {teams[match.away].name}
-                    </small>
-                  </span>
-                  <span>
-                    {results[index]
-                      ? `${results[index].home} : ${results[index].away}`
-                      : "รอบันทึกผล"}
-                  </span>
-                </button>
-              ))}
-            </div>
+          <div className="sport-panel sport-score-entry">
+            <label className="sport-match-picker">
+              <span>1. เลือกการแข่งขัน</span>
+              <select
+                ref={matchPicker}
+                value={eventIndex}
+                onChange={(change) => selectMatch(Number(change.target.value))}
+              >
+                {matches.map((match, index) => (
+                  <option value={index} key={match.title}>
+                    {match.time} น. · {match.title}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <h2>2. กรอกคะแนนทั้งสองสี</h2>
+            <form
+              key={`${eventIndex}-${attempt}`}
+              className="sport-score-form"
+              onSubmit={record}
+            >
+              <label>
+                คะแนน{teams[event.home].name}
+                <input
+                  type="number"
+                  inputMode="numeric"
+                  name="home"
+                  defaultValue={results[eventIndex]?.home ?? ""}
+                  placeholder="เช่น 2"
+                  required
+                  min={0}
+                  max={99}
+                />
+              </label>
+              <label>
+                คะแนน{teams[event.away].name}
+                <input
+                  type="number"
+                  inputMode="numeric"
+                  name="away"
+                  defaultValue={results[eventIndex]?.away ?? ""}
+                  placeholder="เช่น 1"
+                  required
+                  min={0}
+                  max={99}
+                />
+              </label>
+              <button className="btn" type="submit">
+                บันทึกผลตัวอย่าง
+              </button>
+            </form>
+            <p className="sport-status" role="status">
+              {notice}
+            </p>
           </div>
           <div className="sport-panel">
-            <h2>ตารางคะแนนทีมสี</h2>
+            <h2>3. ดูอันดับคณะสี</h2>
+            <p className="sport-hint">
+              มีคะแนนสะสมตั้งต้นให้ลองดูอันดับ ชนะเพิ่ม 3 คะแนน เสมอเพิ่มสีละ 1 คะแนน
+            </p>
             <ol className="sport-rankings">
               {rankings.map(({ name, points }) => (
                 <li key={name}>
@@ -126,72 +179,97 @@ export default function SportDemo() {
                 </li>
               ))}
             </ol>
+            <button className="btn ghost" type="button" onClick={shareRanking}>
+              <Share2 size={17} aria-hidden="true" /> แชร์สรุปอันดับ
+            </button>
+            <p className="sport-status" role="status">
+              {shareNotice}
+            </p>
+            {showShareText && (
+              <label className="sport-share-text">
+                ข้อความสรุปอันดับ
+                <textarea
+                  readOnly
+                  rows={5}
+                  value={summary}
+                  onFocus={(focus) => focus.currentTarget.select()}
+                />
+              </label>
+            )}
+            <details className="sport-export">
+              <summary>ส่งออกสำหรับ Excel / Numbers</summary>
+              <p className="sport-hint">
+                เปิดไฟล์ CSV ในแอปตารางคำนวณเพื่อกรองหรือทำรายงานต่อ
+              </p>
+              <button
+                className="btn ghost"
+                type="button"
+                onClick={() =>
+                  downloadCsv("met-sport-demo.csv", [
+                    ["อันดับ", "คณะสี", "คะแนน"],
+                    ...rankings.map(({ name, points }, index) => [
+                      index + 1,
+                      name,
+                      points,
+                    ]),
+                  ])
+                }
+              >
+                <Download size={16} aria-hidden="true" /> ดาวน์โหลดสรุป CSV
+              </button>
+            </details>
           </div>
         </div>
+        <details className="sport-schedule">
+          <summary>
+            ตารางแข่งขัน · บันทึกผลแล้ว {completed} จาก {matches.length} คู่
+          </summary>
+          <div className="sport-matches">
+            {matches.map((match, index) => (
+              <button
+                type="button"
+                key={match.title}
+                aria-pressed={eventIndex === index}
+                onClick={() => {
+                  selectMatch(index);
+                  matchPicker.current?.focus();
+                }}
+              >
+                <span>
+                  <small>{match.time} น.</small>
+                  <strong>{match.title}</strong>
+                  <small>
+                    {teams[match.home].name} พบ {teams[match.away].name}
+                  </small>
+                </span>
+                <span>
+                  {results[index]
+                    ? `${results[index].home} : ${results[index].away}`
+                    : "รอบันทึกผล"}
+                </span>
+              </button>
+            ))}
+          </div>
+        </details>
       </div>
 
-      <div className="panel stack sport-score-entry">
-        <h2>ลองบันทึกผลการแข่งขัน</h2>
-        <p>{event.title} · ชนะ 3 คะแนน เสมอ 1 คะแนน</p>
-        <form
-          key={`${eventIndex}-${attempt}`}
-          className="sport-score-form"
-          onSubmit={record}
+      <div className="market-links sport-demo-actions">
+        <button
+          type="button"
+          onClick={() => {
+            setResults({});
+            setEventIndex(0);
+            setAttempt((value) => value + 1);
+            setNotice("ล้างผลตัวอย่างแล้ว");
+            setShareNotice("");
+            setShowShareText(false);
+          }}
         >
-          <label>
-            คะแนน{teams[event.home].name}
-            <input
-              type="number"
-              name="home"
-              defaultValue={results[eventIndex]?.home ?? 0}
-              required
-              min={0}
-              max={99}
-            />
-          </label>
-          <label>
-            คะแนน{teams[event.away].name}
-            <input
-              type="number"
-              name="away"
-              defaultValue={results[eventIndex]?.away ?? 0}
-              required
-              min={0}
-              max={99}
-            />
-          </label>
-          <button className="btn" type="submit">
-            บันทึกผลตัวอย่าง
-          </button>
-        </form>
-        <p role="status">{notice}</p>
-        <div className="market-links">
-          <button
-            type="button"
-            onClick={() =>
-              downloadCsv("met-sport-demo.csv", [
-                ["อันดับ", "คณะสี", "คะแนน"],
-                ...rankings.map(({ name, points }, index) => [index + 1, name, points]),
-              ])
-            }
-          >
-            <Download size={16} /> ดาวน์โหลดสรุป CSV
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setResults({});
-              setEventIndex(0);
-              setAttempt((value) => value + 1);
-              setNotice("ล้างผลตัวอย่างแล้ว");
-            }}
-          >
-            <RotateCcw size={16} /> ล้างผลตัวอย่าง
-          </button>
-          <Link className="market-primary" href={quoteHref(sportSlug)}>
-            ขอใบเสนอราคา MET Sport
-          </Link>
-        </div>
+          <RotateCcw size={16} aria-hidden="true" /> ล้างผลตัวอย่าง
+        </button>
+        <Link className="market-primary" href={quoteHref(sportSlug)}>
+          ขอใบเสนอราคา MET Sport
+        </Link>
       </div>
       <MedalDemo />
     </section>

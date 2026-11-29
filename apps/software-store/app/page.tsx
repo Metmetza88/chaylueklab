@@ -66,7 +66,7 @@ export default async function Home() {
             </span>
             <span>
               <strong>MET Sport</strong>
-              <small>ตารางแข่งขันและคะแนนทีมสี</small>
+              <small>กรอกผลแข่งแล้วดูอันดับคณะสี</small>
             </span>
             <span className="school-store-live-label">หน้าจอเดโม</span>
           </figcaption>
@@ -77,9 +77,9 @@ export default async function Home() {
           >
             <Image
               src="/screenshots/demos/met-sport-results.webp"
-              alt="หน้าจอเดโม MET Sport หลังบันทึกผลตัวอย่าง มีตารางแข่งขันและคะแนนสะสมทีมสี"
+              alt="หน้าจอเดโม MET Sport แสดงผลสีฟ้าชนะ 2–1 และอันดับคณะสีที่อัปเดต"
               width={1200}
-              height={354}
+              height={376}
               sizes="(max-width: 840px) 92vw, 55vw"
               priority
               unoptimized

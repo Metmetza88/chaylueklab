@@ -17,8 +17,8 @@ export default async function Page({
   if (slug === "met-sport")
     return (
       <>
-        <LiveDemoBanner name="MET Sport" slug={slug} />
         <SportDemo />
+        <LiveDemoBanner name="MET Sport" slug={slug} />
         <Link href="/demo">ดูเดโมทั้งหมด</Link>
       </>
     );

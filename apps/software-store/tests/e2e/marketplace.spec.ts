@@ -264,6 +264,7 @@ test("all procurement samples download and the sports demo updates scores", asyn
     .click();
   await expect(blue.getByText("11 คะแนน")).toBeVisible();
   await page.getByLabel("คะแนนสีฟ้า").fill("2");
+  await page.getByLabel("คะแนนสีทอง").fill("0");
   await page.getByRole("button", { name: "บันทึกผลตัวอย่าง" }).click();
   await expect(page.locator(".sport-rankings")).toContainText("28 คะแนน");
   await page.getByLabel("คะแนนสีทอง").fill("3");
@@ -271,7 +272,7 @@ test("all procurement samples download and the sports demo updates scores", asyn
   await expect(page.locator(".sport-rankings")).toContainText("23 คะแนน");
   await expect(page.locator(".sport-rankings")).toContainText("25 คะแนน");
   await page.getByRole("button", { name: "ล้างผลตัวอย่าง" }).click();
-  await expect(page.getByLabel("คะแนนสีทอง")).toHaveValue("0");
+  await expect(page.getByLabel("คะแนนสีทอง")).toHaveValue("");
 });
 
 test("attendance and voting sandboxes operate without an account", async ({
