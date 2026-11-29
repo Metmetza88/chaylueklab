@@ -1,0 +1,11 @@
+{
+  "name": "woramet-local-ocr-assets",
+  "private": true,
+  "dependencies": {
+    "@tesseract.js-data/eng": "1.0.0",
+    "@tesseract.js-data/tha": "1.0.0",
+    "pdfjs-dist": "5.4.624",
+    "tesseract.js": "6.0.1",
+    "tesseract.js-core": "6.0.0"
+  }
+}

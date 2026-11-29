@@ -326,21 +326,68 @@ def make_pattern(design):
     return pattern, sequence
 
 
+def encode_dst(pattern, sequence):
+    output = BytesIO()
+    write_dst(pattern, output)
+    data = output.getvalue()
+    header, body = data[:512], data[512:]
+    fields, marker, padding = header.partition(b"\x1a")
+    if (not header.startswith(b"LA:") or not marker or padding.strip(b" ")
+            or len(body) % 3 or not body.endswith(b"\x00\x00\xf3")):
+        raise ValueError("โครงสร้างไฟล์ DST ไม่ถูกต้อง")
+    values = dict(line.split(b":", 1) for line in fields.splitlines() if b":" in line)
+    records = {STITCH: 0, JUMP: 0, COLOR_CHANGE: 0, END: 0}
+    for first, second, flags in zip(body[::3], body[1::3], body[2::3]):
+        if flags == 0xf3 and first == second == 0:
+            records[END] += 1
+        elif flags == 0xc3 and first == second == 0:
+            records[COLOR_CHANGE] += 1
+        elif flags & 0xc3 == 0x83:
+            records[JUMP] += 1
+        elif flags & 0xc3 == 0x03:
+            records[STITCH] += 1
+        else:
+            raise ValueError("พบคำสั่ง DST ที่ไม่รองรับ")
+    if (records[END] != 1 or not 0 < records[STITCH] <= MAX_STITCHES
+            or records[COLOR_CHANGE] != len(sequence) - 1
+            or int(values.get(b"ST", b"-1")) != len(body) // 3
+            or int(values.get(b"CO", b"-1")) != records[COLOR_CHANGE]):
+        raise ValueError("จำนวนคำสั่งหรือสีในไฟล์ DST ไม่ตรงกับแบบ")
+    # Decode literal machine moves. The default reader may infer trims from jumps.
+    decoded = read_dst(BytesIO(data), settings={"trim_at": None, "clipping": False})
+    commands = [command & COMMAND_MASK for _, _, command in decoded.stitches]
+    if any(commands.count(command) != count for command, count in records.items()):
+        raise ValueError("คำสั่งที่อ่านกลับจาก DST ไม่ตรงกับไฟล์")
+    min_x, min_y, max_x, max_y = decoded.bounds()
+    extents = {b"+X": max_x, b"-X": min_x, b"+Y": max_y, b"-Y": min_y}
+    if any(abs(extent) > 1500 or int(values.get(key, b"-1")) != abs(extent)
+           for key, extent in extents.items()):
+        raise ValueError("ขอบเขตในไฟล์ DST ไม่ตรงกับฝีเข็มที่อ่านกลับ")
+    return data, decoded
+
+
+def dst_download(design):
+    pattern, sequence = make_pattern(design)
+    data, decoded = encode_dst(pattern, sequence)
+    previous = (0, 0)
+    for x, y, command in decoded.stitches:
+        if command & COMMAND_MASK == STITCH and (x, y) != previous:
+            return data
+        previous = (x, y)
+    raise ValueError("ไม่พบฝีเข็มที่มีระยะ กรุณาตรวจขนาดและเส้นของลาย")
+
+
 def compile_design(design, fmt="dst"):
     if fmt not in ("dst", "pes", "jef"):
         raise ValueError("รูปแบบนี้ Not Available — ไม่รองรับ EMB")
     pattern, sequence = make_pattern(design)
-    out = BytesIO()
-    writer = {"dst": write_dst, "pes": write_pes, "jef": write_jef}[fmt]
-    writer(pattern, out)
-    # Always simulate the *encoded DST*, not an unrelated image approximation.
-    dst = BytesIO()
-    write_dst(pattern, dst)
-    dst.seek(0)
-    # The default reader infers TRIM from three consecutive JUMPs.
-    # Simulate literal encoded moves, and report inference separately.
-    decoded = read_dst(dst, settings={"trim_at": None, "clipping": False})
-    inferred = read_dst(BytesIO(dst.getvalue()))
+    dst, decoded = encode_dst(pattern, sequence)
+    data = dst
+    if fmt != "dst":
+        output = BytesIO()
+        {"pes": write_pes, "jef": write_jef}[fmt](pattern, output)
+        data = output.getvalue()
+    inferred = read_dst(BytesIO(dst))
     inferred_trims = sum((s[2] & COMMAND_MASK) == TRIM for s in inferred.stitches)
     commands, previous, lengths, jumps = [], (0, 0), [], 0
     color_index = 0
@@ -367,7 +414,7 @@ def compile_design(design, fmt="dst"):
                "height_mm": round(max(ys) - min(ys), 1),
                "estimated_minutes": round(len(lengths) / 600 + jumps * .02 + (len(sequence) - 1) * .2, 1),
                "estimate_spm": 600, "bounds": [min(xs), min(ys), max(xs), max(ys)]}
-    return {"file_base64": base64.b64encode(out.getvalue()).decode("ascii"), "format": fmt,
+    return {"file_base64": base64.b64encode(data).decode("ascii"), "format": fmt,
             "thread_sequence": sequence, "metrics": metrics, "commands": commands,
             "capabilities": CAPABILITIES,
             "warnings": ["Experimental — ยังไม่ผ่านการปักจริง", f"Trim control: Not Available — ไม่สั่ง TRIM โดยตรง แต่ Jump ต่อเนื่องอาจถูกตีความว่าตัดด้าย (pyembroidery ค่าเริ่มต้นอนุมาน {inferred_trims} ครั้ง); ต้องตรวจการตั้งค่าเครื่อง",
@@ -452,6 +499,25 @@ def handle_payload(payload):
         return result
     if action == "vector":
         return {"object": vector_object(payload)}
+    if action == "lettering":
+        color = payload.get("color", "#136f69")
+        if not re.fullmatch(r"#[0-9a-fA-F]{6}", str(color)):
+            raise ValueError("สีด้ายไม่ถูกต้อง")
+        design = digitize({**payload, "colors": 1, "remove_white": False,
+                           "pull_compensation": 0, "underlay": False})
+        for obj in design["objects"]:
+            obj["color"] = color.lower()
+        result = compile_design(design, payload.get("format", "dst"))
+        metrics = result["metrics"]
+        hoop_width = number(payload.get("hoop_width"), 10, 300, "ความกว้างสะดึง")
+        hoop_height = number(payload.get("hoop_height"), 10, 300, "ความสูงสะดึง")
+        left, top, right, bottom = metrics["bounds"]
+        if max(abs(left), abs(right)) > hoop_width / 2 or max(abs(top), abs(bottom)) > hoop_height / 2:
+            raise ValueError("ฝีเข็มออกนอกขอบเขตสะดึง")
+        if not metrics["max_stitch_mm"]:
+            raise ValueError("ไม่พบฝีเข็มที่มีระยะ กรุณาเพิ่มขนาดตัวอักษร")
+        result["design"] = design
+        return result
     if action == "export":
         return compile_design(payload.get("design"), payload.get("format", "dst"))
     raise ValueError("ไม่รู้จักคำสั่ง")

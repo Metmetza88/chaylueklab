@@ -481,6 +481,10 @@ input[type="color"] {
   background: var(--paper);
   flex-shrink: 0;
 }
+.dst-check {
+  margin: 4px 0 0;
+  font-size: 11px;
+}
 .tray-heading {
   display: flex;
   align-items: center;
@@ -1179,4 +1183,69 @@ body {
 }
 .tool span svg {
   display: block;
+}
+
+#school-shop {
+  width: min(760px, calc(100% - 18px));
+  max-height: 90dvh;
+}
+#school-shop .shop-body { padding: 14px 18px 20px; }
+.shop-entry {
+  display: flex;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 6px 20px;
+  background: #edf3eb;
+  border-bottom: 1px solid var(--line);
+}
+.shop-entry button { min-height: 42px; font-weight: 700; }
+.shop-tabs, .shop-controls { display: flex; flex-wrap: wrap; gap: 7px; margin: 10px 0; }
+.shop-tabs [aria-pressed="true"] { background: var(--ink); color: #fff; }
+.shop-tabs button, .shop-controls button { min-height: 42px; }
+#shop-menu summary, .shop-options summary { min-height: 42px; padding: 10px 0; cursor: pointer; }
+#shop-menu { flex: 1 1 80px; }
+.shop-options { margin: 12px 0; border-top: 1px solid var(--line); }
+.shop-name-field, .shop-file-field { font-weight: 700; }
+#shop-name { padding: 10px; font-size: 16px; }
+#shop-status:empty, .shop-table:has(tbody:empty) { display: none; }
+#shop-status { position: sticky; bottom: 0; margin-bottom: 0; padding: 8px; background: var(--paper); }
+#shop-export:enabled, #shop-zip:enabled { background: var(--green); color: #fff; }
+.shop-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); gap: 8px; }
+#school-shop label { display: grid; gap: 3px; font-size: 12px; }
+#school-shop input, #school-shop select, #school-shop textarea { min-width: 0; min-height: 35px; }
+#school-shop textarea { width: 100%; resize: vertical; }
+.shop-grid + label { margin-top: 10px; }
+#shop-canvas { width: auto; max-width: 100%; height: auto; border: 1px solid #d7d6cc; }
+#shop-status, #shop-metrics { font-size: 13px; }
+.shop-table { max-height: 40vh; overflow: auto; }
+.shop-table th, .shop-table td { padding: 4px; text-align: left; white-space: nowrap; }
+.shop-table td input:not([type="checkbox"]) { width: 105px; }
+.shop-table:not(.show-all) [data-field]:not([data-field="name"], [data-field="first"], [data-field="last"], [data-field="code"]) { display: none; }
+#shop-orders article { padding: 5px 0; border-block-end: 1px solid #d7d6cc; }
+#shop-orders article p { margin: 6px 0; }
+@media (max-width: 650px) {
+  .shop-entry { padding-inline: 8px; }
+  .shop-entry button { flex: 1 1 auto; font-size: 12px; padding-inline: 6px; }
+  #school-shop .shop-body { padding-inline: 12px; }
+  #school-shop input, #school-shop select, #school-shop textarea { font-size: 16px; }
+  .shop-table { max-height: 37dvh; }
+  .shop-table table, .shop-table tbody { display: block; width: 100%; }
+  .shop-table thead { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+  .shop-table tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 3px;
+    padding: 6px;
+    border-bottom: 1px solid var(--line);
+  }
+  .shop-table td { white-space: normal; }
+  .shop-table td[data-label]::before { content: attr(data-label); display: block; font-size: 11px; }
+  .shop-table td input:not([type="checkbox"]) { width: 100%; }
+}
+@media print {
+  body:has(#school-shop.print-orders) > :not(#school-shop),
+  .print-orders .shop-tabs, .print-orders .shop-grid, .print-orders .shop-controls,
+  .print-orders .modal-header button, .print-orders select, .print-orders #shop-status { display: none; }
+  #school-shop.print-orders { position: static; max-height: none; margin: 0; overflow: visible; width: 100%; border: 0; }
 }
