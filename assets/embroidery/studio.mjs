@@ -495,6 +495,8 @@ function refresh() {
   for (const b of document.querySelectorAll('[data-action^="export-"]'))
     b.disabled = !design || !owner() || (b.dataset.action === "export-dst" && (!dstReady || !state.api));
   $("open-school-shop").disabled = !owner();
+  $("open-school-roster").disabled = !owner();
+  $("open-logo").disabled = !owner();
   for (const b of document.querySelectorAll('[data-action="undo"]'))
     b.disabled = !owner() || !state.undo.length;
   for (const b of document.querySelectorAll('[data-action="redo"]'))
@@ -1448,8 +1450,20 @@ document.addEventListener("click", (e) => {
       .forEach((d) => (d.open = false));
 });
 $("digitize").onclick = () => digitize().catch((e) => message(e.message, true));
-$("upload").onchange = () =>
-  upload($("upload").files[0]).catch((e) => message(e.message, true));
+$("upload").onchange = async () => {
+  const file = $("upload").files[0];
+  if (!file) return;
+  try {
+    await upload(file);
+    if (window.matchMedia("(max-width: 800px)").matches) {
+      $("properties").classList.add("open");
+      $("toggle-properties").setAttribute("aria-expanded", "true");
+    }
+  } catch (e) {
+    message(e.message, true);
+  }
+};
+$("open-logo").onclick = () => $("upload").click();
 $("width").oninput = () => {
   dimensions();
   draw();

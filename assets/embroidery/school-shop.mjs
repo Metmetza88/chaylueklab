@@ -272,9 +272,14 @@ async function resultBytes(result, format) {
 const markup =
   '<div class="modal-header"><h2>งานปักชื่อและออเดอร์</h2><button id="shop-close" type="button" aria-label="ปิด">×</button></div>' +
   '<div class="shop-body"><nav class="shop-tabs" aria-label="งานร้านปัก">' +
-  '<button data-shop-tab="quick">ปักชื่อด่วน</button><button data-shop-tab="roster">นำเข้ารายชื่อ</button><button data-shop-tab="orders">จัดการออเดอร์</button><button data-shop-tab="dashboard">ภาพรวม</button><button data-shop-tab="machine">ตั้งค่าเครื่องปัก</button></nav>' +
-  '<p id="shop-status" role="status" aria-live="polite"></p>' +
-  '<section data-shop-panel="quick"><div class="shop-grid">' +
+  '<button data-shop-tab="quick">ปักชื่อคนเดียว</button><button data-shop-tab="roster">นำเข้า Excel</button>' +
+  '<details id="shop-menu"><summary>งานอื่น</summary><div class="shop-controls"><button data-shop-tab="orders">ออเดอร์</button><button data-shop-tab="dashboard">ภาพรวม</button><button data-shop-tab="machine">ตั้งค่าเครื่องปัก</button></div></details></nav>' +
+  '<section data-shop-panel="quick">' +
+  '<label class="shop-name-field">ชื่อที่ต้องการปัก<textarea id="shop-name" rows="2" maxlength="220" spellcheck="false" placeholder="ชื่อและนามสกุล"></textarea></label>' +
+  '<div class="shop-controls"><button id="shop-preview" class="primary">ดูตัวอย่างลายปัก</button><button id="shop-export" disabled>ดาวน์โหลด DST</button></div>' +
+  '<canvas id="shop-canvas" aria-label="ตัวอย่างจากฝีเข็มที่เข้ารหัสแล้ว" hidden></canvas><p id="shop-metrics" hidden></p>' +
+  '<button id="shop-edit" hidden disabled>เปิดในตัวแก้ไขลายปัก</button>' +
+  '<details class="shop-options" id="shop-options"><summary>ขนาด สีด้าย และแม่แบบโรงเรียน</summary><div class="shop-grid">' +
   '<label>แม่แบบโรงเรียน<select id="shop-template"></select></label><button id="shop-save-template">บันทึกแม่แบบ</button>' +
   '<label>โรงเรียน<input id="shop-school" maxlength="80"></label><label>ตัวย่อโรงเรียน<input id="shop-abbreviation" maxlength="32"></label>' +
   '<label>ตำแหน่งบนเสื้อ<input id="shop-position" maxlength="60" placeholder="เช่น อกซ้าย"></label><label>จำนวนจุด<input id="shop-dots" type="number" min="0" max="8" value="1"></label>' +
@@ -288,21 +293,18 @@ const markup =
   '<label>ระยะห่างแถว (มม.)<input id="shop-density" type="number" min=".3" max="1.2" step=".05" value=".45"></label>' +
   '<label>องศาฝีเข็ม<input id="shop-angle" type="number" min="-180" max="180" step="1" value="30"></label>' +
   '<label>รูปแบบส่งออก<select id="shop-format"><option value="dst">DST · Tajima</option><option value="pes">PES</option><option value="jef">JEF</option><option value="png">PNG Preview</option></select></label></div>' +
-  '<label>ชื่อหรือข้อความปัก (สูงสุด 3 บรรทัด)<textarea id="shop-name" rows="3" maxlength="220" spellcheck="false"></textarea></label>' +
-  "<p>ชื่อที่วาดเป็นภาพจะส่งไปยัง API ของ Studio เพื่อคำนวณฝีเข็ม รายชื่อทั้งตารางอยู่ในหน้านี้จนกว่าจะสั่งสร้างงาน</p>" +
-  '<div class="shop-controls"><button id="shop-preview" class="primary">ตรวจและจำลองฝีเข็ม</button>' +
-  '<button id="shop-export" disabled>ดาวน์โหลดไฟล์</button><button id="shop-edit" disabled>เปิดในตัวแก้ไขลายปัก</button></div>' +
-  '<canvas id="shop-canvas" aria-label="ตัวอย่างจากฝีเข็มที่เข้ารหัสแล้ว" hidden></canvas><p id="shop-metrics"></p></section>' +
-  '<section data-shop-panel="roster" hidden><p>ใช้ชีตแรกของ Excel หัวตารางได้แก่ ชื่อ นามสกุล คำนำหน้า โรงเรียน ชั้น ห้อง และรหัสนักเรียน</p>' +
-  '<label>แนบ XLSX, CSV, TXT, PDF หรือรูปถ่าย<input id="shop-upload" type="file" accept=".xlsx,.csv,.txt,.pdf,image/jpeg,image/png"></label>' +
-  "<p>PDF และ OCR ประมวลผลในเบราว์เซอร์ ตรวจและแก้ข้อความที่อ่านได้ก่อนนำเข้า</p>" +
+  '<p>รองรับข้อความสูงสุด 3 บรรทัด ภาพตัวอักษรจะส่งไปคำนวณฝีเข็มกับ API ของ Studio</p></details></section>' +
+  '<section data-shop-panel="roster" hidden>' +
+  '<label class="shop-file-field">เลือกไฟล์รายชื่อ<input id="shop-upload" type="file" accept=".xlsx,.csv,.txt,.pdf,image/jpeg,image/png"></label>' +
+  '<p>ใช้ชีตแรกของ Excel หรือเลือก CSV, TXT, PDF และรูปถ่าย</p>' +
+  '<details class="shop-options" id="shop-text-options"><summary>วางหรือแก้ข้อความรายชื่อ</summary>' +
   '<label>หรือวางรายชื่อ<textarea id="shop-paste" rows="4" spellcheck="false"></textarea></label>' +
-  '<div class="shop-controls"><button id="shop-import">อ่านรายชื่อที่วาง</button><button id="shop-add-row">เพิ่มรายชื่อ</button><button id="shop-select">สลับเลือกทั้งหมด</button></div>' +
+  '<div class="shop-controls"><button id="shop-import">อ่านรายชื่อที่วาง</button></div></details>' +
+  '<div class="shop-controls"><button id="shop-add-row">เพิ่มรายชื่อ</button><button id="shop-select" disabled>สลับเลือกทั้งหมด</button><button id="shop-details" aria-expanded="false" hidden>แสดงข้อมูลทั้งหมด</button></div>' +
   '<div class="shop-table"><table><thead><tr><th>เลือก</th><th>ตรวจสอบ</th>' +
-  rosterFields.map((field) => "<th>" + labels[field] + "</th>").join("") +
+  rosterFields.map((field) => '<th data-field="' + field + '">' + labels[field] + "</th>").join("") +
   '</tr></thead><tbody id="shop-rows"></tbody></table></div>' +
-  '<p>ใช้ขนาด สี ตัวย่อ และรูปแบบไฟล์จากหน้า «ปักชื่อด่วน»</p><div class="shop-controls">' +
-  '<button id="shop-batch" class="primary">สร้างไฟล์ปักสำหรับรายชื่อที่เลือก</button><button id="shop-zip" disabled>ดาวน์โหลด ZIP</button></div></section>' +
+  '<div class="shop-controls"><button id="shop-batch" class="primary" disabled>สร้างไฟล์ปัก</button><button id="shop-zip" disabled>ดาวน์โหลด ZIP</button></div><button id="shop-batch-settings">ตั้งค่าลายก่อนสร้างไฟล์</button></section>' +
   '<section data-shop-panel="orders" hidden><div class="shop-grid">' +
   '<label>โรงเรียน<input id="shop-order-school" maxlength="80"></label><label>ชั้น / ห้อง<input id="shop-order-room" maxlength="50"></label>' +
   '<label>จำนวนเสื้อ<input id="shop-order-count" type="number" min="1" max="10000" value="1"></label>' +
@@ -312,11 +314,12 @@ const markup =
   '<section data-shop-panel="dashboard" hidden><h3>ภาพรวมออเดอร์ในเครื่องนี้</h3><ul id="shop-overview"></ul></section>' +
   '<section data-shop-panel="machine" hidden><div class="shop-grid"><label>สะดึงกว้าง (มม.)<input id="shop-hoop-width" type="number" min="10" max="300" value="100"></label>' +
   '<label>สะดึงสูง (มม.)<input id="shop-hoop-height" type="number" min="10" max="300" value="100"></label></div>' +
-  "<p>อ้างอิงขอบเขตที่เครื่องรองรับและตำแหน่งศูนย์กลางจริงก่อนปัก ออปชันนี้ตรวจพิกัดฝีเข็มจากไฟล์ที่อ่านกลับ</p></section></div>";
+  '<p>ตรวจพิกัดฝีเข็มให้อยู่ในขนาดสะดึงที่ระบุ</p></section><p id="shop-status" role="status" aria-live="polite"></p></div>';
 
 export function initSchoolShop(openDesign) {
   const shop = document.createElement("dialog");
   shop.id = "school-shop";
+  shop.setAttribute("aria-label", "งานปักชื่อและออเดอร์");
   shop.innerHTML = markup;
   document.body.append(shop);
   const $ = (id) => shop.querySelector("#shop-" + id);
@@ -346,6 +349,7 @@ export function initSchoolShop(openDesign) {
         String(button.dataset.shopTab === name),
       );
     status("");
+    shop.scrollTop = 0;
   };
   const templateFields = [
     "abbreviation",
@@ -390,12 +394,16 @@ export function initSchoolShop(openDesign) {
     singleFile = null;
     $("export").disabled = true;
     $("edit").disabled = true;
+    $("edit").hidden = true;
     $("canvas").hidden = true;
+    $("metrics").hidden = true;
     $("metrics").textContent = "";
+    $("export").textContent = "ดาวน์โหลด " + val("format").toUpperCase();
   };
   const noBatch = () => {
     batchFile = null;
     $("zip").disabled = true;
+    $("batch").disabled = !selected.some(Boolean);
   };
   const updateTemplates = () => {
     $("template").replaceChildren(new Option("เลือกแม่แบบ", ""));
@@ -432,10 +440,15 @@ export function initSchoolShop(openDesign) {
           noBatch();
           updateRoster();
         };
-        tr.insertCell().append(editor);
+        const cell = tr.insertCell();
+        cell.dataset.field = field;
+        cell.dataset.label = labels[field];
+        cell.append(editor);
       }
     });
     updateRoster();
+    $("details").hidden = rows.length === 0;
+    $("select").disabled = rows.length === 0;
     noBatch();
   };
   const loadRows = (items) => {
@@ -529,11 +542,24 @@ export function initSchoolShop(openDesign) {
   $("filter-room").onchange = updateOrders;
   for (const button of shop.querySelectorAll("[data-shop-tab]"))
     button.onclick = () => changeTab(button.dataset.shopTab);
-  document.getElementById("open-school-shop").onclick = () => {
+  const openShop = (tab) => {
     updateTemplates();
     updateOrders();
-    changeTab("quick");
+    changeTab(tab);
     shop.showModal();
+  };
+  document.getElementById("open-school-shop").onclick = () => openShop("quick");
+  document.getElementById("open-school-roster").onclick = () => openShop("roster");
+  $("details").onclick = () => {
+    const expanded = $("details").getAttribute("aria-expanded") === "true";
+    $("details").setAttribute("aria-expanded", String(!expanded));
+    $("details").textContent = expanded ? "แสดงข้อมูลทั้งหมด" : "ย่อข้อมูล";
+    $("rows").closest(".shop-table").classList.toggle("show-all", !expanded);
+  };
+  $("batch-settings").onclick = () => {
+    changeTab("quick");
+    $("options").open = true;
+    $("options").querySelector("summary").focus();
   };
   $("close").onclick = () => shop.close();
   $("save-template").onclick = run(() => {
@@ -575,6 +601,10 @@ export function initSchoolShop(openDesign) {
   $("preview").onclick = run(async () => {
     if (busy) return;
     const lines = textLines(val("name"), val("abbreviation"));
+    if (!lines.length) {
+      $("name").focus();
+      throw new Error("พิมพ์ชื่อหรือข้อความที่ต้องการปัก");
+    }
     const settings = getSettings();
     busy = true;
     noFile();
@@ -615,6 +645,8 @@ export function initSchoolShop(openDesign) {
       };
       $("export").disabled = false;
       $("edit").disabled = false;
+      $("edit").hidden = false;
+      $("metrics").hidden = false;
       status("ตรวจไฟล์แล้ว กรุณาตรวจสระ วรรณยุกต์ และเส้นเล็กในภาพจำลอง");
     } finally {
       busy = false;
@@ -650,6 +682,7 @@ export function initSchoolShop(openDesign) {
       loadRows(parseRosterText(await file.text()));
     else if (/\.pdf$/i.test(file.name) || /\.(jpe?g|png)$/i.test(file.name)) {
       if (busy) return;
+      $("text-options").open = true;
       busy = true;
       status("กำลังอ่านข้อความ กรุณารอ");
       try {

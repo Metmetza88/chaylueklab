@@ -141,15 +141,24 @@ for (const [label, browserType, options] of [
       await file.saveAs(path);
       return readFile(path);
     };
+    assert.equal(await shop.locator("#shop-name").isVisible(), true);
+    assert.equal(await shop.locator("#shop-width").isVisible(), false);
+    assert.equal(await shop.locator("#shop-export").isDisabled(), true);
+    await shop.locator("#shop-options summary").click();
     await fill("school", "โรงเรียนทดสอบ");
     await fill("abbreviation", "ร.ท.");
     await click("save-template");
+    await shop.locator("#shop-options summary").click();
     await fill("name", "ปิ่นทดสอบ\nAlice Example");
     await click("preview");
     await waitStatus("ตรวจไฟล์แล้ว");
     assert.equal(await shop.locator("#shop-canvas").isVisible(), true);
     assert.equal((await download("export")).subarray(0, 3).toString(), "LA:");
-    await tab("roster").click();
+    await click("close");
+    await page.locator("#open-school-roster").click();
+    assert.equal(await shop.locator("#shop-upload").isVisible(), true);
+    assert.equal(await shop.locator("#shop-paste").isVisible(), false);
+    assert.equal(await shop.locator("#shop-batch").isDisabled(), true);
     const load = (name, mimeType, buffer) =>
       shop.locator("#shop-upload").setInputFiles({ name, mimeType, buffer });
     await load(
@@ -202,6 +211,10 @@ for (const [label, browserType, options] of [
       buffer: Buffer.from(xlsx),
     });
     await waitStatus("นำเข้า 2");
+    assert.equal(await shop.getByRole("textbox", { name: "โรงเรียน 1", exact: true }).isVisible(), false);
+    await click("details");
+    assert.equal(await shop.getByRole("textbox", { name: "โรงเรียน 1", exact: true }).isVisible(), true);
+    await click("details");
     assert.match(
       await shop.locator("#shop-rows").textContent(),
       /ชื่อหรือรหัสซ้ำ/,
@@ -224,6 +237,7 @@ for (const [label, browserType, options] of [
     ]);
     assert.equal(strFromU8(archive["0005.dst"].subarray(0, 3)), "LA:");
     assert.match(strFromU8(archive["รายการงานปัก.csv"]), /"0005.dst"/);
+    await shop.locator("#shop-menu summary").click();
     await tab("orders").click();
     await fill("order-school", "โรงเรียนทดสอบ");
     await fill("order-count", "3");
@@ -234,6 +248,14 @@ for (const [label, browserType, options] of [
     assert.match(await order.textContent(), /60\.00/);
     await order.locator("select").selectOption("2");
     assert.match(await order.locator("p").textContent(), /ปักเสร็จ/);
+    await click("close");
+    const [logoPicker] = await Promise.all([
+      page.waitForEvent("filechooser"),
+      page.locator("#open-logo").click(),
+    ]);
+    await logoPicker.setFiles("embroidery/samples/synthetic-crest.png");
+    await page.waitForFunction(() => document.querySelector("#status").textContent.includes("ภาพพร้อมแล้ว"));
+    assert.equal(await page.locator("#digitize").isVisible(), true);
     assert.deepEqual(errors, []);
     console.log(
       "PASS",
