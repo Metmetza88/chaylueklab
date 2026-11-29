@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { schoolBudgetHref } from "@/lib/marketplace";
 import { useState, type FormEvent } from "react";
 import { distributor, lineMessage, lineId, shopPhone } from "@/lib/procurement";
 import {
@@ -160,6 +161,7 @@ export default function QuoteCart({
                 ))}
               </select>
             </label>
+            <Link href={schoolBudgetHref}>ดูแนวทางเตรียมงบและเอกสาร</Link>
             <label>
               รายละเอียดโครงการ (ถ้ามี)
               <textarea name="note" maxLength={250} rows={3} />

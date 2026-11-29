@@ -14,6 +14,7 @@ import ProductCard from "@/components/ProductCard";
 import HomeStats from "@/components/HomeStats";
 import HomeFeatures from "@/components/HomeFeatures";
 import HomeFAQ from "@/components/HomeFAQ";
+import { SchoolSystemStandards } from "@/components/SchoolBuyingGuide";
 import { isSchoolOffer, schoolCatalog } from "@/lib/school-offers";
 import { catalogHref } from "@/lib/marketplace";
 import SchoolPackage from "@/components/SchoolPackage";
@@ -152,6 +153,7 @@ export default async function Home() {
           <ShieldCheck size={20} /> สิทธิ์เข้าถึงข้อมูลตามหน้าที่
         </div>
       </div>
+      <SchoolSystemStandards showBudgetLink />
       <HomeFeatures />
       <section className="section">
         <div className="section-heading">

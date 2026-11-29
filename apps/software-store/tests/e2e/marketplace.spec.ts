@@ -65,6 +65,30 @@ test("product quote keeps the product context and opens the existing LINE channe
   ).toHaveAttribute("href", /^https:\/\/line\.me\/R\/oaMessage\/%40125cbuuu\//);
 });
 
+test("schools can navigate from system standards to budgeting, documents and quotation", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const standards = page.getByRole("region", {
+    name: "มาตรฐานทางเทคนิคและความปลอดภัย",
+  });
+  await expect(standards.getByRole("heading", { level: 3 })).toHaveCount(4);
+  await expect(standards.getByText("นำเข้าจากไฟล์ DMC / Excel")).toBeVisible();
+  await standards.getByRole("link", { name: "ดูแนวทางเตรียมงบและเอกสาร" }).click();
+  await expect(page).toHaveURL(/\/school-systems#budget-planning$/);
+  const budget = page.getByRole("region", {
+    name: "เตรียมงบและเอกสารจัดซื้อสำหรับโรงเรียน",
+  });
+  await expect(budget.getByRole("article")).toHaveCount(3);
+  await expect(budget).toContainText("ฝ่ายการเงินของโรงเรียน");
+  await budget.getByRole("link", { name: "ดาวน์โหลดตัวอย่างเอกสารจัดซื้อ" }).click();
+  await expect(page).toHaveURL(/#procurement-samples$/);
+  await expect(page.locator("#procurement-samples a[download]")).toHaveCount(10);
+  await budget.getByRole("link", { name: "เตรียมใบเสนอราคา" }).click();
+  await expect(page).toHaveURL(/\/contact#quotation$/);
+  await expect(page.getByRole("heading", { name: "ขอใบเสนอราคา", exact: true })).toBeVisible();
+});
+
 test("the full catalog exposes all sixteen demos and searches beyond the featured five", async ({
   page,
 }) => {

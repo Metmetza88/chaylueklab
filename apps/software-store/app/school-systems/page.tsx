@@ -10,6 +10,10 @@ import {
   School,
 } from "lucide-react";
 import HomeFeatures from "@/components/HomeFeatures";
+import {
+  SchoolBudgetGuide,
+  SchoolSystemStandards,
+} from "@/components/SchoolBuyingGuide";
 import SellerDetails from "@/components/SellerDetails";
 import { catalogHref, quoteHref } from "@/lib/marketplace";
 import styles from "./school-systems.module.css";
@@ -111,6 +115,9 @@ export default function SchoolSystems() {
             <a className="btn ghost" href="#procurement">
               ข้อมูลจัดซื้อและโดเมน
             </a>
+            <a className="btn ghost" href="#budget-planning">
+              เตรียมงบและเอกสาร
+            </a>
           </div>
         </div>
         <aside className={styles.signals}>
@@ -149,6 +156,7 @@ export default function SchoolSystems() {
       </section>
 
       <HomeFeatures />
+      <SchoolSystemStandards />
       <section className={styles.section} id="packages">
         <h2>เลือกแพ็กเกจโรงเรียน</h2>
         <div className={styles.procurement}>
@@ -178,6 +186,7 @@ export default function SchoolSystems() {
           </article>
         </div>
       </section>
+      <SchoolBudgetGuide />
       <section className={styles.section} id="procurement">
         <h2>ราคา เอกสารจัดซื้อ และโดเมนโรงเรียน</h2>
         <div className={styles.procurement}>
@@ -240,6 +249,14 @@ export default function SchoolSystems() {
       <section className={styles.section}>
         <h2>ก่อนเปิดให้ใช้ข้อมูลจริง</h2>
         <div className={styles.faq}>
+          <details>
+            <summary>ใช้คู่กับเว็บไซต์ .ac.th และระบบเดิมของโรงเรียนได้ไหม</summary>
+            <p>
+              โรงเรียนใช้เว็บไซต์หรือ CMS เดิมเป็นหน้าข่าวสารและเพิ่มลิงก์ไปยังระบบงานที่เลือกได้
+              งานส่งข้อมูลเข้า DMC หรือดำเนินรายการใน e-GP ใช้ตามขั้นตอนของต้นสังกัด
+              ทีมงานช่วยเตรียมไฟล์หรือเอกสารประกอบตามขอบเขตในใบเสนอราคา
+            </p>
+          </details>
           <details>
             <summary>ย้ายจาก Excel หรือเชื่อมกับระบบเดิมได้อย่างไร</summary>
             <p>
