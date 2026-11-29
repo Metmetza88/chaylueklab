@@ -63,7 +63,7 @@
         >
           ↷</button
         ><span class="divider"></span><button data-action="fit">พอดีจอ</button
-        ><button data-action="export-dst" class="primary">↓ ส่งออก DST</button
+        ><button data-action="export-dst" class="primary" aria-describedby="dst-check" disabled>ดาวน์โหลดไฟล์สำหรับเครื่องปัก (.DST)</button
         ><button
           id="toggle-properties"
           class="mobile-toggle"
@@ -74,6 +74,9 @@
         </button>
       </div>
     </div>
+    <form id="dst-download" action="./api/embroidery?download=dst" method="post" enctype="text/plain" hidden>
+      <input type="hidden" name="export" />
+    </form>
     <main class="workspace" id="workspace">
       <aside class="toolbox" id="toolbox" aria-label="เครื่องมือวาด">
         <span class="rail-label">TOOLS</span>
@@ -142,13 +145,14 @@
         <div class="thread-tray">
           <div class="tray-heading">
             <span>THREAD PALETTE <small>สีด้ายของแบบ</small></span
-            ><button data-action="threads">↓ ลำดับสี</button>
+            ><button data-action="threads">ดาวน์โหลดลำดับสี (.JSON)</button>
           </div>
           <div id="palette" class="palette"></div>
           <div class="sequence-line">
             <span>COLOR SEQUENCE</span>
             <div id="color-sequence"></div>
           </div>
+          <p id="dst-check" class="dst-check" role="status"></p>
         </div>
       </section>
       <aside class="properties" id="properties">

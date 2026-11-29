@@ -15,6 +15,7 @@ spec.loader.exec_module(module)
 
 class LocalHandler(SimpleHTTPRequestHandler):
     respond = module.handler.respond
+    respond_bytes = module.handler.respond_bytes
 
     def do_GET(self):
         if self.path.split("?")[0] in ("/api/embroidery", "/api/embroidery/"):

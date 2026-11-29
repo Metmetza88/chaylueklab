@@ -481,6 +481,10 @@ input[type="color"] {
   background: var(--paper);
   flex-shrink: 0;
 }
+.dst-check {
+  margin: 4px 0 0;
+  font-size: 11px;
+}
 .tray-heading {
   display: flex;
   align-items: center;

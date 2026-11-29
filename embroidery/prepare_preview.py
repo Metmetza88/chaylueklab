@@ -28,6 +28,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--ref', default='HEAD')
+    parser.add_argument('--branch', default='feature/woramet-dojo-mvp-20261113')
     args = parser.parse_args()
     target = args.output.resolve()
     if target == ROOT or ROOT in target.parents:
@@ -49,7 +50,7 @@ def main():
         '_public\n.vercel\n.git\n.venv*\n__pycache__\n*.pyc\ndeployment-plan.json\nverification-results.json\n',
         encoding='utf-8')
     version = {'repository': 'Metmetza88/chaylueklab',
-               'branch': 'feature/woramet-dojo-mvp-20261113', 'commit': commit,
+               'branch': args.branch, 'commit': commit,
                'module': 'woramet-embroidery', 'environment': 'preview'}
     (target / 'source-version.json').write_text(json.dumps(version, indent=2) + '\n', encoding='utf-8')
     config = {'$schema': 'https://openapi.vercel.sh/vercel.json', 'framework': None,

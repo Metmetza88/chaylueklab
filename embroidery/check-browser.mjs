@@ -222,8 +222,20 @@ async function test(label, type, options) {
       () => Number(document.getElementById("simulation").value) > 0,
     );
     await page.locator("#play").click();
+    const filenames = [];
+    const trackDownload = (event) => filenames.push(event.suggestedFilename());
+    page.on("download", trackDownload);
     const dst = await download("export-dst");
+    assert.match(dst, /sample-crest\.dst$/);
     assert.equal((await readFile(dst)).subarray(0, 3).toString(), "LA:");
+    assert.deepEqual(filenames, ["sample-crest.dst"]);
+    const threads = await download("threads");
+    assert.match(threads, /sample-crest\.thread-sequence\.json$/);
+    const threadData = JSON.parse(await readFile(threads, "utf8"));
+    assert.ok(threadData.sequence.length > 0);
+    assert.equal(threadData.sequence.length, threadData.metrics.color_stops);
+    assert.deepEqual(filenames, ["sample-crest.dst", "sample-crest.thread-sequence.json"]);
+    page.off("download", trackDownload);
     // Exercise the additional real export formats through the UI.
     for (const fmt of ["svg", "png", "pes", "jef"]) {
       await page
@@ -231,6 +243,7 @@ async function test(label, type, options) {
         .filter({ hasText: /^Export$/ })
         .click();
       const path = await download(`export-${fmt}`);
+      assert.ok(path.endsWith(`.${fmt}`));
       const data = await readFile(path);
       if (fmt === "svg") assert.ok(data.toString().includes("<polyline"));
       if (fmt === "png")
@@ -308,9 +321,9 @@ async function test(label, type, options) {
     assert.notEqual(await page.locator("#stitch-count").textContent(), "—");
     let offlineDownload = false;
     page.on("download", () => (offlineDownload = true));
-    await page.locator('.command-actions [data-action="export-dst"]').click();
-    await page.waitForFunction(
-      () => document.getElementById("status").textContent === "API ไม่พร้อม",
+    assert.equal(
+      await page.locator('.command-actions [data-action="export-dst"]').isDisabled(),
+      true,
     );
     assert.equal(offlineDownload, false);
     assert.deepEqual(errors, []);

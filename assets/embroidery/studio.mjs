@@ -80,7 +80,7 @@ const menus = {
   ],
   Machine: [["Tajima หัวเดียว / ข้อจำกัด", "machine"]],
   Export: [
-    ["Tajima DST · Experimental", "export-dst"],
+    ["ดาวน์โหลดไฟล์สำหรับเครื่องปัก (.DST)", "export-dst"],
     ["Brother PES · Experimental", "export-pes"],
     ["Janome JEF · Experimental", "export-jef"],
     ["Stitch Paths SVG", "export-svg"],
@@ -180,19 +180,17 @@ function requireOwner() {
       "เปลี่ยนเป็นโหมดเจ้าของร้านเพื่อแก้ไขหรือส่งออก (โหมดสาธิต ไม่มีระบบยืนยันตัวตน)",
     );
 }
+const embroideryEndpoint = new URL("../../api/embroidery", import.meta.url);
 async function api(payload) {
   const controller = new AbortController(),
     timeout = setTimeout(() => controller.abort(), 45000);
   try {
-    const response = await fetch(
-      new URL("../../api/embroidery", import.meta.url),
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-        signal: controller.signal,
-      },
-    );
+    const response = await fetch(embroideryEndpoint, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+      signal: controller.signal,
+    });
     const data = await response.json().catch(() => {
       throw new Error("API ยังไม่พร้อม เปิดด้วย Python server ตามคู่มือ");
     });
@@ -487,8 +485,14 @@ function refresh() {
     p.textContent = text;
     $("warnings").append(p);
   }
+  const dstReady = !state.dirty && metrics?.max_stitch_mm > 0;
+  $("dst-check").textContent = dstReady
+    ? `ตรวจ DST แล้ว · ${metrics.width_mm} × ${metrics.height_mm} มม. · ${metrics.stitch_count.toLocaleString("th-TH")} ฝีเข็ม · ${metrics.thread_colors} สี · Jump ${metrics.jump_count} · ฝีเข็มสั้น ${metrics.short_stitches}`
+    : metrics
+      ? "ส่งออก DST ไม่ได้ · ไม่พบฝีเข็มที่มีระยะ"
+      : "รอตรวจขนาด ฝีเข็ม และสีด้ายก่อนส่งออก DST";
   for (const b of document.querySelectorAll('[data-action^="export-"]'))
-    b.disabled = !design || !owner();
+    b.disabled = !design || !owner() || (b.dataset.action === "export-dst" && (!dstReady || !state.api));
   for (const b of document.querySelectorAll('[data-action="undo"]'))
     b.disabled = !owner() || !state.undo.length;
   for (const b of document.querySelectorAll('[data-action="redo"]'))
@@ -1046,6 +1050,20 @@ function jsonDownload(data, name) {
     name,
   );
 }
+function downloadDST() {
+  requireOwner();
+  if (!state.api || state.dirty || !(state.result?.metrics?.max_stitch_mm > 0))
+    throw new Error("กรุณารอผลตรวจลายปักก่อนส่งออก DST");
+  // Submit during the click. Safari can handle the attachment as a native download
+  // without an asynchronous fetch or a second synthetic click.
+  const form = $("dst-download");
+  form.elements.namedItem("export").value = JSON.stringify({
+    design: state.design,
+    filename: state.filename,
+  });
+  form.requestSubmit();
+  message("ส่งคำขอดาวน์โหลด DST แล้ว", true);
+}
 function record(type = "design") {
   if (!state.design) throw new Error("สร้างแบบก่อนบันทึก");
   return {
@@ -1185,21 +1203,6 @@ async function exportMachine(format) {
     new Blob([bytes], { type: "application/octet-stream" }),
     `${state.filename}.${format}`,
   );
-  jsonDownload(
-    {
-      format,
-      experimental: true,
-      machine_tested: false,
-      sequence: result.thread_sequence,
-      metrics: result.metrics,
-    },
-    `${state.filename}.thread-sequence.json`,
-  );
-  if (format === "dst") {
-    state.result = result;
-    state.dirty = false;
-    refresh();
-  }
   message(
     `ดาวน์โหลด ${format.toUpperCase()} จริงแล้ว · ต้องทดลองปักและตรวจลำดับด้ายก่อนผลิต`,
     true,
@@ -1341,13 +1344,15 @@ async function action(name) {
       jsonDownload(
         {
           format: "DST",
+          experimental: true,
+          machine_tested: false,
           note: "ตั้งสีด้วยตนเองบนเครื่อง DST ไม่รับประกันสีด้าย",
-          sequence: sequence(state.design),
+          sequence: state.result?.thread_sequence ?? sequence(state.design),
+          metrics: state.result?.metrics,
         },
         `${state.filename}.thread-sequence.json`,
       );
       break;
-    case "export-dst":
     case "export-pes":
     case "export-jef":
       await exportMachine(name.split("-")[1]);
@@ -1401,7 +1406,7 @@ async function action(name) {
     case "help":
       modal(
         "คู่มือ WORAMET",
-        "1. อัปโหลด PNG/JPG แล้วตั้งความกว้าง สี ผ้า และฝีเข็ม\n2. กด Auto Digitize เพื่อแทนที่แบบด้วยผลจากภาพ\n3. ใช้ Select ลากวัตถุ ปรับสีและลำดับ ↑/↓ ในแผงตั้งค่า\n4. วาด Running / Satin จากแนวกลาง / Tatami จาก polygon แล้วกดจบเส้น\n5. Reshape ใช้กับจุดวาดเองเท่านั้น\n6. กดจำลอง และเปิด Jump เพื่อตรวจคำสั่งที่อ่านกลับจาก DST\n7. ส่งออก DST พร้อมลำดับสี จากนั้นตรวจในโปรแกรมภายนอกและทดลองปักบนผ้า\n8. ประวัติและคำขอเก็บในเบราว์เซอร์ ดาวน์โหลด JSON เพื่อสำรองหรือส่งให้ร้าน\nExperimental ทุกชนิดฝีเข็ม ไม่มีบัญชี ไม่มีชำระเงิน ไม่มีการยืนยันคุณภาพบนเครื่องจริง",
+        "1. อัปโหลด PNG/JPG แล้วตั้งความกว้าง สี ผ้า และฝีเข็ม\n2. กด Auto Digitize เพื่อแทนที่แบบด้วยผลจากภาพ\n3. ใช้ Select ลากวัตถุ ปรับสีและลำดับ ↑/↓ ในแผงตั้งค่า\n4. วาด Running / Satin จากแนวกลาง / Tatami จาก polygon แล้วกดจบเส้น\n5. Reshape ใช้กับจุดวาดเองเท่านั้น\n6. กดจำลอง และเปิด Jump เพื่อตรวจคำสั่งที่อ่านกลับจาก DST\n7. ตรวจขนาดและฝีเข็มก่อนดาวน์โหลด DST กดดาวน์โหลดลำดับสี JSON แยกเพื่อใช้อ้างอิง\n8. ประวัติและคำขอเก็บในเบราว์เซอร์ ดาวน์โหลด JSON เพื่อสำรองหรือส่งให้ร้าน\nExperimental ทุกชนิดฝีเข็ม ไม่มีบัญชี ไม่มีชำระเงิน ไม่มีการยืนยันคุณภาพบนเครื่องจริง",
       );
       break;
     case "close-modal":
@@ -1424,6 +1429,14 @@ document.addEventListener("click", (e) => {
     document
       .querySelectorAll(".menus details")
       .forEach((d) => (d.open = false));
+    if (button.dataset.action === "export-dst") {
+      try {
+        downloadDST();
+      } catch (err) {
+        message(err.message, true);
+      }
+      return;
+    }
     Promise.resolve()
       .then(() => action(button.dataset.action))
       .catch((err) => message(err.message, true));
@@ -1550,10 +1563,7 @@ document.addEventListener("keydown", (e) => {
 new ResizeObserver(() => draw()).observe(stage);
 async function health() {
   try {
-    const response = await fetch(
-      new URL("../../api/embroidery", import.meta.url),
-      { signal: AbortSignal.timeout(6000) },
-    );
+    const response = await fetch(embroideryEndpoint, { signal: AbortSignal.timeout(6000) });
     const data = await response.json();
     state.api = response.ok && data.service === "WORAMET Embroidery";
   } catch {
@@ -1563,6 +1573,7 @@ async function health() {
     ? "● Engine พร้อม · Experimental"
     : "○ API ไม่พร้อม · ดูตัวอย่างได้";
   $("api-status").classList.toggle("ready", state.api);
+  refresh();
   if (!state.api)
     message(
       "API ยังไม่พร้อม · ดูแบบตัวอย่างได้ เปิด Local server ตามคู่มือเพื่อสร้างลายใหม่",

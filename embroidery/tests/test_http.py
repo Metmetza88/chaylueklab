@@ -5,6 +5,9 @@ from http.server import ThreadingHTTPServer
 import importlib.util
 from pathlib import Path
 import unittest
+from base64 import b64decode
+from io import BytesIO
+from pyembroidery import COLOR_CHANGE, COMMAND_MASK, END, JUMP, STITCH, read_dst
 from test_engine import fixture
 
 spec=importlib.util.spec_from_file_location('test_api',Path('api/embroidery.py'))
@@ -25,10 +28,10 @@ class HTTPTests(unittest.TestCase):
     def tearDownClass(cls):
         cls.server.shutdown();cls.server.server_close();cls.thread.join()
 
-    def request(self,body=None,headers=None,method='POST'):
+    def request(self,body=None,headers=None,method='POST',path='/api/embroidery',binary=False):
         conn=http.client.HTTPConnection(*self.server.server_address,timeout=10)
-        conn.request(method,'/api/embroidery',body,headers or {'Content-Type':'application/json'})
-        response=conn.getresponse();data=json.loads(response.read());status=response.status;head=dict(response.getheaders());conn.close();return status,data,head
+        conn.request(method,path,body,headers or {'Content-Type':'application/json'})
+        response=conn.getresponse();data=response.read();status=response.status;head=dict(response.getheaders());conn.close();return status,data if binary else json.loads(data),head
 
     def test_health_and_capabilities_are_truthful(self):
         status,data,headers=self.request(method='GET')
@@ -40,6 +43,33 @@ class HTTPTests(unittest.TestCase):
         self.assertEqual(status,200);self.assertGreater(result['metrics']['stitch_count'],0)
         status,export,_=self.request(json.dumps({'action':'export','design':result['design'],'format':'dst'}))
         self.assertEqual(status,200);self.assertEqual(export['commands'],result['commands'])
+
+    def test_native_attachment_matches_preview_and_decodes(self):
+        _, result, _ = self.request(json.dumps({'image_base64': fixture(), 'colors': 2, 'width_mm': 50}))
+        body = 'export=' + json.dumps({'design': result['design'], 'filename': 'sample-crest'}) + '\r\n'
+        status, data, headers = self.request(body, {'Content-Type': 'text/plain'},
+                                            path='/api/embroidery?download=dst', binary=True)
+        self.assertEqual(status, 200)
+        self.assertEqual(headers['Content-Type'], 'application/octet-stream')
+        self.assertIn('attachment; filename="sample-crest.dst"', headers['Content-Disposition'])
+        self.assertEqual(int(headers['Content-Length']), len(data))
+        self.assertEqual(data, b64decode(result['file_base64']))
+        self.assertTrue(data[:512].startswith(b'LA:'))
+        self.assertEqual(data[-3:], b'\x00\x00\xf3')
+        decoded = read_dst(BytesIO(data), settings={"trim_at": None, "clipping": False})
+        commands = [cmd & COMMAND_MASK for _, _, cmd in decoded.stitches]
+        self.assertEqual(commands.count(STITCH), result['metrics']['stitch_count'])
+        self.assertEqual(commands.count(JUMP), result['metrics']['jump_count'])
+        self.assertEqual(commands.count(COLOR_CHANGE), result['metrics']['color_changes'])
+        self.assertEqual(commands[-1], END)
+
+    def test_invalid_design_never_returns_attachment(self):
+        body = 'export={"design":{},"filename":"sample-crest"}\r\n'
+        status, data, headers = self.request(body, {'Content-Type': 'text/plain'},
+                                             path='/api/embroidery?download=dst')
+        self.assertEqual(status, 400)
+        self.assertIn('error', data)
+        self.assertNotIn('Content-Disposition', headers)
 
     def test_bad_json_media_type_and_non_object(self):
         for raw in ('{bad','[]','null','{"width_mm":NaN}'):
