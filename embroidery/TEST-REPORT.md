@@ -100,3 +100,14 @@ Preview: https://chailueklabaivercelready-nctmz3p4a-waramatw2546-4532.vercel.app
 โลโก้โรงเรียนบ้านระหาร/อักษรไทย/ขอบจริงยังไม่ได้ทดสอบ เพราะยังไม่มีต้นฉบับ; ดู `SCHOOL-LOGO-TEST-PLAN.md` ยังไม่มีผลทดสอบจากเครื่อง Tajima หรืออุปกรณ์ Windows/iPhone ของผู้ใช้จริง
 
 ทุกชนิดฝีเข็มและ PES/JEF เป็น Experimental; Auto Satin, Text digitizing, Reshape raster objects, EMB และ Trim ยังไม่พร้อม ไม่มี authentication/สิทธิ์ owner จริง/คิวงานออนไลน์/การซิงค์หรือการรับเงินจริง Customer requests เก็บในเบราว์เซอร์และส่งต่อด้วย JSON เท่านั้น
+
+## Regression สำหรับ DST และงานปักรายชื่อ
+
+- ปุ่ม DST ของตัวแก้ไขส่ง HTTP POST โดยตรงและได้ไฟล์แนบเดียวเป็น application/octet-stream ปุ่ม JSON เป็นรายการแยก
+- Fixture สังเคราะห์ที่กดดาวน์โหลดจริงอยู่ที่ samples/sample-crest.dst ขนาด 10,436 bytes, header 512 bytes, ลาย 42.9 × 42.8 มม., 2,433 ฝีเข็ม, 872 jump records, 2 color changes และ END SHA-256 f2a6440dfa9afa3667d66ef5dad9a1a74f26728b57df89b31b44d106aa7cdcf3
+- ตัวแก้ไขเดิมทดสอบด้วย Chromium เดสก์ท็อป, Chromium viewport iPhone และ WebKit จำลอง iPhone อ่าน DST, PES และ JEF ที่เบราว์เซอร์ดาวน์โหลดกลับด้วย pyembroidery ครบ 9 ไฟล์
+- งานร้านทดสอบด้วย Chromium เดสก์ท็อปและ WebKit จำลอง iPhone ครอบคลุมข้อความไทยและอังกฤษ แม่แบบ XLSX การแก้ชื่อซ้ำ PDF ข้อความ PDF สแกน OCR รูปภาษาไทย ZIP แยกชื่อ และสถานะออเดอร์ อ่านกลับ DST จาก ZIP สังเคราะห์ 4 ไฟล์
+- ไฟล์อ้างอิง Wilcom EMB 12 ไฟล์ (11 เนื้อหาไม่ซ้ำ) อยู่ใน OLE Compound File ที่มีสตรีม Contents และ DesignDocument ตัวอ่านที่ใช้ไม่รองรับ EMB จึงยังไม่มีผลเทียบพิกัดหรือฝีเข็มกับ Wilcom ต้นฉบับไม่ได้ถูกแก้หรือเช็กอิน
+- ไม่มีการทดสอบจากเครื่อง Tajima จริง ผลบน WebKit เป็นการจำลองอุปกรณ์ และการปักตัวอักษรอัตโนมัติรองรับ Running และ Tatami ส่วน Satin ใช้เครื่องมือวาดเอง
+
+รัน browser regression ของงานร้านหลังเตรียม OCR ตามคู่มือ โดยใช้ node embroidery/check-school-browser.mjs และตั้ง EMBROIDERY_URL ให้ชี้ local server

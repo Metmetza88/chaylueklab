@@ -16,7 +16,16 @@ await copyFile('embroidery-studio.html', '_public/index.html');
 await copyFile('embroidery-studio.html', '_public/embroidery-studio.html');
 await copyFile('source-version.json', '_public/release.json');
 await cp('assets/embroidery', '_public/assets/embroidery', { recursive: true });
-console.log('Built isolated WORAMET embroidery preview');
+"""
+IMPORT_OCR = """import { execFileSync } from 'node:child_process';
+"""
+BUILD_OCR = """
+execFileSync(process.platform === 'win32' ? 'npm.cmd' : 'npm', [
+  'ci', '--prefix', 'embroidery/ocr', '--ignore-scripts', '--omit=optional', '--no-audit', '--no-fund'
+], { stdio: 'inherit', shell: process.platform === 'win32' });
+execFileSync(process.execPath, [
+  'embroidery/build-ocr.mjs', '_public/assets/embroidery/ocr'
+], { stdio: 'inherit' });
 """
 
 
@@ -37,6 +46,11 @@ def main():
     paths = ['embroidery-studio.html', 'api/embroidery.py', 'embroidery/engine.py',
              'embroidery/__init__.py', 'requirements.txt', '.python-version', 'embroidery/LICENSES.md']
     tracked = git('ls-tree', '-r', '--name-only', commit).decode().splitlines()
+    ocr_paths = ['embroidery/build-ocr.mjs', 'embroidery/ocr/package.json', 'embroidery/ocr/package-lock.json']
+    build = STATIC_BUILD
+    if all(path in tracked for path in ocr_paths):
+        paths.extend(ocr_paths)
+        build = IMPORT_OCR + build + BUILD_OCR
     paths.extend(p for p in tracked if p.startswith(('assets/embroidery/', 'embroidery/licenses/')))
     target.mkdir(parents=True, exist_ok=True)
     if any(target.iterdir()) and not (target / 'deployment-plan.json').is_file():
@@ -45,7 +59,7 @@ def main():
         destination = target / name
         destination.parent.mkdir(parents=True, exist_ok=True)
         destination.write_bytes(git('show', commit + ':' + name))
-    (target / 'build.mjs').write_text(STATIC_BUILD, encoding='utf-8')
+    (target / 'build.mjs').write_text(build + "console.log('Built isolated WORAMET embroidery preview');\n", encoding='utf-8')
     (target / '.vercelignore').write_text(
         '_public\n.vercel\n.git\n.venv*\n__pycache__\n*.pyc\ndeployment-plan.json\nverification-results.json\n',
         encoding='utf-8')
@@ -55,8 +69,7 @@ def main():
     (target / 'source-version.json').write_text(json.dumps(version, indent=2) + '\n', encoding='utf-8')
     config = {'$schema': 'https://openapi.vercel.sh/vercel.json', 'framework': None,
               'installCommand': '', 'buildCommand': 'node build.mjs', 'outputDirectory': '_public',
-              'functions': {'api/embroidery.py': {'maxDuration': 30, 'includeFiles': 'embroidery/**',
-                                                 'excludeFiles': 'embroidery/licenses/**'}}}
+              'functions': {'api/embroidery.py': {'maxDuration': 30, 'includeFiles': 'embroidery/*.py'}}}
     (target / 'vercel.json').write_text(json.dumps(config, indent=2) + '\n', encoding='utf-8')
     paths += ['build.mjs', 'vercel.json', '.vercelignore', 'source-version.json']
     plan = {'status': 'prepared_not_deployed', 'project': 'chailueklab_ai_vercel_ready',

@@ -48,6 +48,8 @@ class handler(BaseHTTPRequestHandler):
                 name = str(payload.get("filename", ""))[:100]
                 name = re.sub(r'[\x00-\x1f\x7f<>:"/\\|?*]', "_", name).strip(". ")
                 name = name or "woramet"
+                if re.match(r"^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(?:\.|$)", name, re.I):
+                    name = f"woramet-{name}"
                 fallback = re.sub(r"[^a-zA-Z0-9._ -]", "_", name).strip("_. ") or "woramet"
                 disposition = f'attachment; filename="{fallback}.dst"; filename*=UTF-8\'\'{quote(name, safe="")}.dst'
                 self.respond_bytes(200, dst_download(payload["design"]), "application/octet-stream", disposition)

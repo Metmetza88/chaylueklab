@@ -499,6 +499,25 @@ def handle_payload(payload):
         return result
     if action == "vector":
         return {"object": vector_object(payload)}
+    if action == "lettering":
+        color = payload.get("color", "#136f69")
+        if not re.fullmatch(r"#[0-9a-fA-F]{6}", str(color)):
+            raise ValueError("สีด้ายไม่ถูกต้อง")
+        design = digitize({**payload, "colors": 1, "remove_white": False,
+                           "pull_compensation": 0, "underlay": False})
+        for obj in design["objects"]:
+            obj["color"] = color.lower()
+        result = compile_design(design, payload.get("format", "dst"))
+        metrics = result["metrics"]
+        hoop_width = number(payload.get("hoop_width"), 10, 300, "ความกว้างสะดึง")
+        hoop_height = number(payload.get("hoop_height"), 10, 300, "ความสูงสะดึง")
+        left, top, right, bottom = metrics["bounds"]
+        if max(abs(left), abs(right)) > hoop_width / 2 or max(abs(top), abs(bottom)) > hoop_height / 2:
+            raise ValueError("ฝีเข็มออกนอกขอบเขตสะดึง")
+        if not metrics["max_stitch_mm"]:
+            raise ValueError("ไม่พบฝีเข็มที่มีระยะ กรุณาเพิ่มขนาดตัวอักษร")
+        result["design"] = design
+        return result
     if action == "export":
         return compile_design(payload.get("design"), payload.get("format", "dst"))
     raise ValueError("ไม่รู้จักคำสั่ง")

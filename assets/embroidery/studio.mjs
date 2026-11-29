@@ -8,6 +8,7 @@ import {
   parseRecord,
 } from "./core.mjs";
 import { saveJob, allJobs, deleteJob } from "./storage.mjs";
+import { initSchoolShop } from "./school-shop.mjs";
 const $ = (id) => document.getElementById(id),
   copy = (value) => structuredClone(value);
 const canvas = $("stage"),
@@ -493,6 +494,7 @@ function refresh() {
       : "รอตรวจขนาด ฝีเข็ม และสีด้ายก่อนส่งออก DST";
   for (const b of document.querySelectorAll('[data-action^="export-"]'))
     b.disabled = !design || !owner() || (b.dataset.action === "export-dst" && (!dstReady || !state.api));
+  $("open-school-shop").disabled = !owner();
   for (const b of document.querySelectorAll('[data-action="undo"]'))
     b.disabled = !owner() || !state.undo.length;
   for (const b of document.querySelectorAll('[data-action="redo"]'))
@@ -1582,3 +1584,7 @@ async function health() {
 }
 await sample().catch((e) => message(e.message, true));
 health();
+initSchoolShop(async (design) => {
+  requireOwner();
+  await openRecord({ design });
+});
