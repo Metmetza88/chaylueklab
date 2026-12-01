@@ -20,6 +20,7 @@ Source สองผลิตภัณฑ์เป็น release candidate; ส�
 
 - `supabase/migrations/20261124023043_isolated_store_school_platform.sql`
 - `supabase/migrations/20261126000100_school_applicant_result_visibility.sql`
+- `supabase/migrations/20261201044127_school_mini_tools.sql`
 - `supabase/catalog-drafts.sql`
 
 Migration สร้างตารางใหม่ RLS ทุกตาราง exposed, RPC แบบ invoker ที่ grant เฉพาะ service_role, helper แบบ definer ใน schema private และ private buckets พร้อม restrictive storage policy ที่บล็อก client เฉพาะ bucket ของระบบใหม่
@@ -71,6 +72,12 @@ node --env-file=.env.local scripts/bootstrap-owner.mjs school <owner-user-uuid> 
 ```
 
 ตั้ง `APP_VARIANT=school`, `SCHOOL_SLUG=my-school`, `PAYMENT_MODE=disabled` แล้วเจ้าของเข้า `/school-admin/my-school` ตั้งชื่อ โลโก้ สี ปีการศึกษา ข่าว และรอบรับสมัคร เว็บไซต์ยังไม่เผยแพร่จนเจ้าของเลือกเผยแพร่
+
+### เปิดเครื่องมือสำหรับครู
+
+เลือกโรงเรียนจาก `/school-tools` หรือเข้า `/school-tools/<school-slug>` ด้วยบัญชีที่มีบทบาท `owner` หรือ `officer` การเผยแพร่ตารางกีฬาสีและใบงานทำจากหน้าของแต่ละรายการ ส่งลิงก์เกียรติบัตรที่มีรหัสให้ผู้รับโดยตรง จอคะแนนดึงผลใหม่ทุก 4 วินาทีขณะเปิดหน้าอยู่
+
+ตั้ง `SCHOOL_LINE_CHANNEL_TOKENS` เป็น JSON object ที่ใช้ slug โรงเรียนเป็นคีย์ และ Channel Access Token ของ LINE OA โรงเรียนเป็นค่า เก็บเป็นตัวแปรฝั่งเซิร์ฟเวอร์ ผูก LINE User ID จากช่องทางของโรงเรียนหลังตรวจว่าเป็นผู้ปกครองของนักเรียนและได้รับอนุญาตให้แจ้งแล้ว ปุ่มบันทึกและแจ้ง LINE จะส่งสถานะขาดและมาสายหลังบันทึกสำเร็จ ใช้บัญชีทดสอบของ OA ตรวจการส่งจริงหนึ่งครั้งก่อนเปิดให้ครูใช้งาน
 
 ## 5. Preview บน Vercel
 

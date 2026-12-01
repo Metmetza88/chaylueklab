@@ -102,6 +102,11 @@ export default async function Admin({
         <Link className="btn ghost" href={`/schools/${slug}`}>
           เปิดเว็บไซต์โรงเรียน ↗
         </Link>
+        {(role === "owner" || role === "officer") && (
+          <Link className="btn ghost" href={`/school-tools/${slug}`}>
+            เครื่องมือสำหรับครู
+          </Link>
+        )}
         {canRead && (
           <a className="btn ghost" href={`/api/school/${slug}/export`}>
             ส่งออก CSV สำหรับ Excel

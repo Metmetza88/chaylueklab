@@ -15,7 +15,12 @@ import {
   Printer,
   Sparkles,
 } from "lucide-react";
-import { lineId, lineMessage } from "@/lib/procurement";
+import { lineId, lineMessage, stationeryCatalog } from "@/lib/procurement";
+import { schoolBudgetOptions } from "@/lib/quote";
+import {
+  procurementDraftNames,
+  type ProcurementDraft,
+} from "@/lib/smart-budget/documents";
 import type { BudgetCatalog } from "@/lib/smart-budget/catalog";
 import {
   calculateQuote,
@@ -65,9 +70,17 @@ function subscribeToHash(change: () => void) {
   return () => window.removeEventListener("hashchange", change);
 }
 
-export default function SmartBudget({ catalog }: { catalog: BudgetCatalog }) {
+export default function SmartBudget({
+  catalog,
+  referencePrices,
+}: {
+  catalog: BudgetCatalog;
+  referencePrices: boolean;
+}) {
   const [step, setStep] = useState(1);
   const [budgetInput, setBudgetInput] = useState("");
+  const [funding, setFunding] = useState(schoolBudgetOptions[0]);
+  const [downloading, setDownloading] = useState(false);
   const [category, setCategory] = useState<Category>(
     catalog.products[0].category,
   );
@@ -95,13 +108,17 @@ export default function SmartBudget({ catalog }: { catalog: BudgetCatalog }) {
   const lineSummary = draft
     ? [
         "ขอใบเสนอราคาอุปกรณ์โรงเรียนจาก " + catalog.shop.name,
-        ...(catalog.demo
-          ? ["(รายการและราคาจากหน้าทดลอง กรุณาแจ้งราคาจริง)"]
-          : []),
+        ...(referencePrices
+          ? ["(ราคาอ้างอิงตามเอกสารร้านเทอม 2/2569 กรุณายืนยันราคาปัจจุบัน)"]
+          : catalog.demo
+            ? ["(รายการและราคาจากหน้าทดลอง กรุณาแจ้งราคาจริง)"]
+            : []),
         "เลขอ้างอิง " + draft.number,
         "โรงเรียน " + draft.buyer.school,
         "โครงการ " + draft.buyer.project,
         "ผู้ติดต่อ " + draft.buyer.contact,
+        "หมวดงบ " + funding,
+        "วงเงิน " + formatMoney(budget ?? 0) + " บาท",
         ...quote.lines.map(
           ({ product, quantity, total }) =>
             "• " +
@@ -118,7 +135,9 @@ export default function SmartBudget({ catalog }: { catalog: BudgetCatalog }) {
           formatMoney(quote.total) +
           " บาท" +
           (vatMode === "none"
-            ? " (" + taxLabels.none + ")"
+            ? " (" +
+              (referencePrices ? "ยังไม่บวกภาษีเพิ่ม" : taxLabels.none) +
+              ")"
             : " (VAT " + formatMoney(quote.vat) + " บาท)"),
         "รบกวนยืนยันราคาและสต๊อกเพื่อออกใบเสนอราคาครับ",
       ].join("\n")
@@ -214,6 +233,42 @@ export default function SmartBudget({ catalog }: { catalog: BudgetCatalog }) {
     }
   }
 
+  async function downloadDraft(kind: ProcurementDraft) {
+    if (!draft || !budget) return;
+    setDownloading(true);
+    setNotice("");
+    try {
+      const response = await fetch("/api/school-tools/procurement", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          kind,
+          revision: catalog.revision,
+          budget,
+          category,
+          funding,
+          vatMode,
+          quantities: Object.fromEntries(
+            Object.entries(quantities).filter(([, quantity]) => quantity > 0),
+          ),
+          ...draft.buyer,
+          number: draft.number,
+        }),
+      });
+      if (!response.ok) throw new Error("download");
+      const url = URL.createObjectURL(await response.blob());
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `draft-${kind}.pdf`;
+      link.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch {
+      setNotice("สร้างร่างเอกสารไม่สำเร็จ กรุณาลองอีกครั้ง");
+    } finally {
+      setDownloading(false);
+    }
+  }
+
   function clearShared() {
     history.replaceState(
       history.state,
@@ -241,10 +296,24 @@ export default function SmartBudget({ catalog }: { catalog: BudgetCatalog }) {
           เลือกอุปกรณ์สำหรับโรงเรียน ปรับจำนวนให้อยู่ในงบ
           แล้วส่งรายการให้ร้านยืนยันราคาได้ทาง LINE
         </p>
-        {catalog.demo && (
+        {referencePrices ? (
           <p className={styles.demoTag}>
-            โหมดทดลอง · สินค้าและราคาเป็นตัวอย่าง
+            ราคาอ้างอิงเทอม 2/2569 ·{" "}
+            <a href={stationeryCatalog} target="_blank" rel="noreferrer">
+              ดูเอกสารราคาจากร้าน
+            </a>
           </p>
+        ) : (
+          <>
+            {catalog.demo && (
+              <p className={styles.demoTag}>
+                โหมดทดลอง · สินค้าและราคาเป็นตัวอย่าง
+              </p>
+            )}
+            <Link href="/budget?catalog=shop" className={styles.secondary}>
+              เลือกสินค้าจากเอกสารของร้าน
+            </Link>
+          </>
         )}
       </header>
 
@@ -361,6 +430,17 @@ export default function SmartBudget({ catalog }: { catalog: BudgetCatalog }) {
                 ))}
               </div>
               <label className={styles.field}>
+                หมวดงบประมาณ
+                <select
+                  value={funding}
+                  onChange={(event) => setFunding(event.target.value)}
+                >
+                  {schoolBudgetOptions.map((option) => (
+                    <option key={option}>{option}</option>
+                  ))}
+                </select>
+              </label>
+              <label className={styles.field}>
                 หมวดสินค้า
                 <select
                   value={category}
@@ -393,7 +473,9 @@ export default function SmartBudget({ catalog }: { catalog: BudgetCatalog }) {
                   >
                     {vatModes.map((option) => (
                       <option key={option} value={option}>
-                        {taxLabels[option]}
+                        {referencePrices && option === "none"
+                          ? "ยังไม่บวกภาษีเพิ่ม"
+                          : taxLabels[option]}
                       </option>
                     ))}
                   </select>
@@ -423,7 +505,10 @@ export default function SmartBudget({ catalog }: { catalog: BudgetCatalog }) {
                 จัดชุด {categoryLabels[category]}
               </h2>
               <p className={styles.muted}>
-                งบ {formatMoney(budget ?? 0)} บาท · {taxLabels[vatMode]}
+                งบ {formatMoney(budget ?? 0)} บาท ·{" "}
+                {referencePrices && vatMode === "none"
+                  ? "ยังไม่บวกภาษีเพิ่ม"
+                  : taxLabels[vatMode]}
               </p>
               <button
                 className={styles.primary}
@@ -585,6 +670,7 @@ export default function SmartBudget({ catalog }: { catalog: BudgetCatalog }) {
                           copy(
                             location.origin +
                               location.pathname +
+                              location.search +
                               estimateHash(catalog.revision, {
                                 budget,
                                 category,
@@ -597,6 +683,19 @@ export default function SmartBudget({ catalog }: { catalog: BudgetCatalog }) {
                     >
                       <Link2 size={18} /> แชร์ลิงก์รายการ
                     </button>
+                    {(
+                      Object.keys(procurementDraftNames) as ProcurementDraft[]
+                    ).map((kind) => (
+                      <button
+                        key={kind}
+                        className={styles.secondary}
+                        type="button"
+                        disabled={downloading}
+                        onClick={() => void downloadDraft(kind)}
+                      >
+                        {procurementDraftNames[kind]} PDF
+                      </button>
+                    ))}
                     <button
                       className={styles.back}
                       type="button"
@@ -631,6 +730,8 @@ export default function SmartBudget({ catalog }: { catalog: BudgetCatalog }) {
                   vatMode={vatMode}
                   shop={catalog.shop}
                   demo={catalog.demo}
+                  referencePrices={referencePrices}
+                  funding={funding}
                 />
               )}
             </section>

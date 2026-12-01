@@ -20,6 +20,13 @@ export async function makePdf(title: string, lines: string[]) {
   );
   let page = doc.addPage([595, 842]);
   let y = 785;
+  function advance(amount: number) {
+    y -= amount;
+    if (y < 65) {
+      page = doc.addPage([595, 842]);
+      y = 785;
+    }
+  }
   function draw(text: string, size: number) {
     let x = 42;
     let pending = "";
@@ -46,16 +53,12 @@ export async function makePdf(title: string, lines: string[]) {
       if (x + last.widthOfTextAtSize(pending + c, size) > 550) {
         flush();
         x = 42;
-        y -= 25;
+        advance(25);
       }
       pending += c;
     }
     flush();
-    y -= size + 15;
-    if (y < 65) {
-      page = doc.addPage([595, 842]);
-      y = 785;
-    }
+    advance(size + 15);
   }
   draw(title, 19);
   draw("WORAMET AI LAB", 10);

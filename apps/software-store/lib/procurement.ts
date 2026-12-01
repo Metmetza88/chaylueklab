@@ -26,3 +26,6 @@ export const procurementTemplates = [
   { slug: "delivery", name: "ตัวอย่างใบส่งมอบงาน" },
   { slug: "receipt", name: "ตัวอย่างใบเสร็จรับเงิน" },
 ];
+
+export const stationeryCatalog =
+  "https://psomnuek.chaylueklab.com/documents/psomneuk-stationery-list.pdf";

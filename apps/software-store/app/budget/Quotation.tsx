@@ -19,12 +19,16 @@ export function Quotation({
   vatMode,
   shop,
   demo,
+  referencePrices,
+  funding,
 }: {
   draft: Draft;
   quote: ReturnType<typeof calculateQuote>;
   vatMode: VatMode;
   shop: BudgetCatalog["shop"];
   demo: boolean;
+  referencePrices: boolean;
+  funding: string;
 }) {
   const withholding = draft.withholding ? roundRatio(quote.net, 1, 100) : 0;
 
@@ -73,6 +77,10 @@ export function Quotation({
           <dt>ผู้ติดต่อ</dt>
           <dd>{draft.buyer.contact}</dd>
         </div>
+        <div>
+          <dt>หมวดงบประมาณ</dt>
+          <dd>{funding}</dd>
+        </div>
       </dl>
       <table className={styles.table}>
         <caption>
@@ -83,7 +91,9 @@ export function Quotation({
               ? "ราคาต่อหน่วยรวม VAT"
               : vatMode === "excluded"
                 ? "ราคาต่อหน่วยก่อน VAT"
-                : "ไม่คิด VAT"}
+                : referencePrices
+                  ? "ยังไม่บวกภาษีเพิ่ม"
+                  : "ไม่คิด VAT"}
           </span>
         </caption>
         <thead>
@@ -156,9 +166,11 @@ export function Quotation({
         </dl>
         <p className={styles.words}>{bahtText(quote.total)}</p>
         <p className={styles.paperNote}>
-          {demo
-            ? "เอกสารสาธิตและราคาตัวอย่าง กรุณาติดต่อร้านเพื่อยืนยันราคา สต๊อก และออกเอกสารสำหรับจัดซื้อ"
-            : "กรุณาติดต่อร้านเพื่อยืนยันราคา สต๊อก และออกเอกสารสำหรับจัดซื้อ"}
+          {referencePrices
+            ? "ราคาอ้างอิงเทอม 2/2569 กรุณาติดต่อร้านเพื่อยืนยันราคา สต๊อก ภาษี และค่าจัดส่งก่อนจัดซื้อ"
+            : demo
+              ? "เอกสารสาธิตและราคาตัวอย่าง กรุณาติดต่อร้านเพื่อยืนยันราคา สต๊อก และออกเอกสารสำหรับจัดซื้อ"
+              : "กรุณาติดต่อร้านเพื่อยืนยันราคา สต๊อก และออกเอกสารสำหรับจัดซื้อ"}
           {withholding > 0 &&
             " ยอดหัก ณ ที่จ่ายเป็นประมาณการจากฐานก่อน VAT โปรดให้ฝ่ายการเงินตรวจสอบเงื่อนไขก่อนชำระเงิน"}
         </p>
