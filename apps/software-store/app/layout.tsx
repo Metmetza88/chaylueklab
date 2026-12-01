@@ -287,6 +287,7 @@ export default async function Layout({
                   <Link href={catalogHref}>โปรแกรมทั้งหมด</Link>
                   <Link href="/categories">หมวดหมู่โปรแกรม</Link>
                   <Link href="/demo">ทดลองใช้งาน</Link>
+                  <Link href="/budget">จัดชุดสินค้าตามงบ</Link>
                   {accountsEnabled && (
                     <Link href="/membership">สมาชิก VIP</Link>
                   )}

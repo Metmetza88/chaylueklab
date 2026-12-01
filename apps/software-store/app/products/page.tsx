@@ -116,6 +116,11 @@ export default async function Products({
             ติดต่อ {distributor} เพื่อเช็กสต๊อก ราคา
             และขอใบเสนอราคาตามรายการของโรงเรียน
           </p>
+          <p className="market-links">
+            <Link className="market-primary" href="/budget">
+              จัดชุดสินค้าตามงบและขอใบเสนอราคา
+            </Link>
+          </p>
           <div className="product-grid">
             {supplyGroups.map(({ name, description, icon: Icon }) => (
               <article className="panel market-supply-card" key={name}>
