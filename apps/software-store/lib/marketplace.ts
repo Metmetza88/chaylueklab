@@ -1,7 +1,8 @@
 import type { Product } from "@/lib/shop";
 
-export const lineContact = "https://lin.ee/Vgg2m3N";
 export const procurementHref = "/school-systems#procurement";
+export const schoolBudgetHref = "/school-systems#budget-planning";
+export const catalogHref = "/products?section=all";
 export const sportSlug = "met-sport";
 export const sportTitle = "ระบบบริหารจัดการแข่งขันกีฬาสีภายในโรงเรียน";
 

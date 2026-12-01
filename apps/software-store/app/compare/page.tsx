@@ -1,6 +1,7 @@
 import ProductComparison from "@/components/ProductComparison";
 import { getProducts } from "@/lib/shop";
 import { sportFirst } from "@/lib/marketplace";
+import { schoolCatalog } from "@/lib/school-offers";
 
 export default async function Page() {
   const { products, source } = await getProducts();
@@ -15,15 +16,14 @@ export default async function Page() {
         <p className="notice">โหลดแคตตาล็อกไม่สำเร็จ กรุณาลองใหม่</p>
       ) : (
         <ProductComparison
-          products={[...products]
+          products={schoolCatalog(products)
             .sort(sportFirst)
-            .map(({ slug, name, category, features, status, price_cents }) => ({
+            .map(({ slug, name, category, features, status }) => ({
               slug,
               name,
               category,
               features,
               status,
-              price_cents,
             }))}
         />
       )}

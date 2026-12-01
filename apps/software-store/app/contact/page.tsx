@@ -1,10 +1,19 @@
 import Link from "next/link";
-import { ConsolidatedQuote } from "@/components/QuoteCart";
-import SellerDetails from "@/components/SellerDetails";
+import QuoteCart from "@/components/QuoteCart";
 import QuoteMessage from "@/components/QuoteMessage";
-import { lineContact, procurementHref } from "@/lib/marketplace";
+import {
+  greetingLine,
+  lineId,
+  lineMessage,
+  localService,
+  shopPhone,
+} from "@/lib/procurement";
+import { StoreDialogButton } from "@/components/StoreDialogs";
 import { getProducts } from "@/lib/shop";
+import { schoolCatalog } from "@/lib/school-offers";
+import SchoolPackage from "@/components/SchoolPackage";
 import { configured } from "@/lib/env";
+import { schoolQuotePrice } from "@/lib/quote";
 
 export default async function Page({
   searchParams,
@@ -15,9 +24,11 @@ export default async function Page({
   }>;
 }) {
   const { product, program } = await searchParams;
+  const { products: catalog, source } = await getProducts();
+  const products = source === "error" ? [] : schoolCatalog(catalog);
   const selected =
     typeof product === "string"
-      ? (await getProducts()).products.find((item) => item.slug === product)
+      ? products.find((item) => item.slug === product)
       : undefined;
   const programName =
     selected?.name ??
@@ -34,6 +45,9 @@ export default async function Page({
         แจ้งชื่อโปรแกรมที่สนใจ จำนวนผู้ใช้งานโดยประมาณ
         และงานที่ต้องการให้ระบบช่วย
       </p>
+      <p>
+        {localService} · <a href={shopPhone.href}>โทร {shopPhone.label}</a>
+      </p>
       <div className="panel stack market-quotation" id="quotation">
         <h2>ขอใบเสนอราคา</h2>
         {programName && (
@@ -41,27 +55,35 @@ export default async function Page({
             โปรแกรมที่สนใจ <strong>{programName}</strong>
           </p>
         )}
-        <p>
-          ระบุข้อมูลของโรงเรียน คัดลอกข้อความ แล้วเปิด LINE เพื่อส่งให้ทางร้าน
-        </p>
-        <ConsolidatedQuote initialSlug={selected?.slug} />
-        <QuoteMessage product={programName || undefined} />
-        <SellerDetails />
-        <Link href={procurementHref}>ดูเอกสารเบิกงบ →</Link>
+        <p>กรอกข้อมูลโรงเรียน แล้วกดเปิด LINE พร้อมรายการและยอดประเมิน</p>
+        <SchoolPackage slug={selected?.slug} />
+        <QuoteCart
+          catalog={products.map(({ slug, name }) => ({ slug, name }))}
+          selectedSlug={selected?.slug}
+        />
+        <details open={programName ? true : undefined}>
+          <summary>ขอใบเสนอราคาระบบเดียว</summary>
+          <QuoteMessage
+            product={programName || undefined}
+            price={selected && schoolQuotePrice(selected.slug)}
+          />
+        </details>
+        <StoreDialogButton name="procurement" className="btn ghost">
+          เอกสารเบิกงบ
+        </StoreDialogButton>
         <a
           className="btn"
-          href={lineContact}
+          href={
+            programName
+              ? lineMessage(
+                  `สวัสดีครับ ขอใบเสนอราคา ${programName} และเอกสารเบิกงบครับ`,
+                )
+              : greetingLine
+          }
           target="_blank"
           rel="noopener noreferrer"
         >
-          เปิด LINE Official Account ↗
-        </a>
-        <a
-          href="https://chaylueklab.com"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          เว็บไซต์หลัก CHAYLUEKLAB ↗
+          เปิด LINE OA {lineId}
         </a>
         {configured() && <Link href="/support">ส่งคำขอช่วยเหลือในระบบ</Link>}
       </div>

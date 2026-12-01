@@ -1,13 +1,16 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
-import { Check, ArrowUpRight } from "lucide-react";
+import { Check } from "lucide-react";
 import AddToCart from "@/components/AddToCart";
-import { ProductArt } from "@/components/ProductCard";
-import { getProducts, baht } from "@/lib/shop";
+import ProductPreview from "@/components/ProductPreview";
+import { storeOffer } from "@/lib/store-offers";
+import { quoteHref } from "@/lib/marketplace";
+import { getProducts } from "@/lib/shop";
 import { paymentMode } from "@/lib/env";
+import { voteOffer } from "@/lib/school-offers";
+import LiveDemoTrigger from "@/components/LiveDemoTrigger";
+import SchoolPackage from "@/components/SchoolPackage";
 import ProductGallery from "@/components/ProductGallery";
-import MiniDashboard from "@/components/MiniDashboard";
-import { displayStatus, hasLocalDemo } from "@/lib/procurement";
 
 const screenshots: Record<string, { file: string; label: string }[]> = {
   "met-school-pro": [
@@ -27,10 +30,12 @@ export default async function Product({
 }) {
   const { slug } = await params;
   const { products } = await getProducts();
-  const p = products.find((x) => x.slug === slug);
+  const p =
+    products.find((x) => x.slug === slug) ??
+    (slug === voteOffer.slug ? voteOffer : undefined);
   if (!p) notFound();
-  const hasDemo = hasLocalDemo(slug);
   const images = screenshots[slug];
+  const offer = storeOffer(p.status);
   return (
     <section className="section">
       <div className="breadcrumbs">
@@ -41,12 +46,7 @@ export default async function Product({
           {images ? (
             <ProductGallery images={images} />
           ) : (
-            <>
-              <div className="market-preview detail-mock">
-                <MiniDashboard slug={slug} name={p.name} />
-              </div>
-              <ProductArt slug={slug} large />
-            </>
+            <ProductPreview product={p} large />
           )}
         </div>
         <div className="stack">
@@ -54,19 +54,18 @@ export default async function Product({
           <h1>{p.name}</h1>
           <h2>{p.tagline}</h2>
           <p className="muted">{p.description}</p>
-          <span className="status">{displayStatus(p.status, hasDemo)}</span>
-          <div className="detail-price">
-            {baht(p.price_cents)}
-            <small>
-              {p.status === "ready"
-                ? "ราคาสินค้า"
-                : "ราคาเป้าหมาย อาจเปลี่ยนแปลงก่อนเปิดขาย"}
-            </small>
-          </div>
+          <span className={`status market-offer-${offer.kind}`}>
+            {offer.label}
+          </span>
+          <SchoolPackage slug={p.slug} />
           {p.status === "ready" && paymentMode() !== "disabled" ? (
             <AddToCart id={p.id} />
           ) : (
-            <p className="notice">ยังไม่รับชำระเงินสำหรับสินค้านี้</p>
+            <p className="notice">
+              {offer.kind === "order"
+                ? "รับประเมินและสั่งทำตามสเปกโรงเรียน ยืนยันราคา กำหนดส่ง และรายละเอียดติดตั้งในใบเสนอราคา"
+                : "ยังไม่รับชำระเงินสำหรับสินค้านี้"}
+            </p>
           )}
           <ul className="feature-list">
             {p.features.map((f) => (
@@ -76,17 +75,17 @@ export default async function Product({
               </li>
             ))}
           </ul>
-          {hasDemo && (
-            <Link className="btn ghost" href={`/demo/${slug}`}>
-              เปิดระบบทดลอง <ArrowUpRight size={18} />
+          <div className="market-links">
+            <LiveDemoTrigger slug={slug} name={p.name} tagline={p.tagline} />
+            <Link className="btn" href={quoteHref(slug)}>
+              ขอใบเสนอราคา
             </Link>
-          )}
-          <Link href="/contact">สอบถามเกี่ยวกับโปรแกรมนี้ →</Link>
+          </div>
         </div>
       </div>
       <div className="info-grid">
         <section className="panel">
-          <h2>สิ่งที่ได้รับเมื่อเปิดจำหน่าย</h2>
+          <h2>ขอบเขตการส่งมอบ</h2>
           <p>
             Source Code, ฐานข้อมูล, ระบบผู้ดูแล, คู่มือติดตั้งและใช้งานภาษาไทย,
             ไฟล์ ZIP พร้อมเวอร์ชันและประวัติอัปเดต

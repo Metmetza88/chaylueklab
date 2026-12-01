@@ -1,296 +1,108 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { schoolBudgetHref } from "@/lib/marketplace";
+import { useState, type FormEvent } from "react";
+import { distributor, lineMessage, lineId, shopPhone } from "@/lib/procurement";
 import {
-  createContext,
-  useContext,
-  useEffect,
-  useState,
-  type FormEvent,
-  type ReactNode,
-} from "react";
-import { Check, Plus } from "lucide-react";
-import {
-  money,
-  packageNames,
-  quoteTotals,
-  sellerLine,
-  servicePrice,
-  type PackageKind,
-  type QuoteProduct,
-  type QuoteSelection,
-} from "@/lib/procurement";
-import { quoteHref } from "@/lib/marketplace";
-import { CartProvider } from "@/lib/cart";
+  schoolBudgetOptions,
+  schoolPackage,
+  schoolQuotePrice,
+  schoolQuoteTotal,
+} from "@/lib/quote";
+import { updateQuoteSelection, useQuoteSelection } from "./QuoteSelection";
+import QuoteMessage from "./QuoteMessage";
 
-const storageKey = "chaylueklab-school-quotation";
-const QuoteContext = createContext<{
-  products: QuoteProduct[];
-  selections: QuoteSelection;
-  choose: (slug: string, kind?: PackageKind) => void;
-}>({ products: [], selections: {}, choose: () => {} });
+type QuoteProduct = { slug: string; name: string };
 
-export function StoreProviders({
-  products,
-  children,
+export default function QuoteCart({
+  catalog,
+  selectedSlug,
 }: {
-  products: QuoteProduct[];
-  children: ReactNode;
+  catalog: QuoteProduct[];
+  selectedSlug?: string;
 }) {
-  const [selections, setSelections] = useState<QuoteSelection>({});
-  const [ready, setReady] = useState(false);
-
-  useEffect(() => {
-    try {
-      const saved: unknown = JSON.parse(
-        localStorage.getItem(storageKey) ?? "{}",
-      );
-      if (saved && typeof saved === "object") {
-        // eslint-disable-next-line react-hooks/set-state-in-effect -- Restore the draft after the matching server render.
-        setSelections(
-          Object.fromEntries(
-            Object.entries(saved).filter(
-              ([slug, kind]) =>
-                /^[a-z0-9-]{1,100}$/.test(slug) &&
-                (kind === "source" || kind === "service"),
-            ),
-          ),
-        );
-      }
-    } catch {}
-    setReady(true);
-  }, []);
-
-  useEffect(() => {
-    if (ready) {
-      try {
-        localStorage.setItem(storageKey, JSON.stringify(selections));
-      } catch {}
-    }
-  }, [ready, selections]);
-
-  function choose(slug: string, kind?: PackageKind) {
-    if (!products.some((p) => p.slug === slug)) return;
-    setSelections((old) => {
-      const next = { ...old };
-      if (kind) next[slug] = kind;
-      else delete next[slug];
-      return next;
-    });
-  }
-
-  return (
-    <QuoteContext.Provider value={{ products, selections, choose }}>
-      <CartProvider>{children}</CartProvider>
-    </QuoteContext.Provider>
+  const selected = useQuoteSelection();
+  const [removed, setRemoved] = useState("");
+  const [prepared, setPrepared] = useState("");
+  const [copied, setCopied] = useState(false);
+  const entries = catalog.filter(
+    ({ slug }) => selected[slug] || (slug === selectedSlug && removed !== slug),
   );
-}
+  const total = schoolQuoteTotal(entries.map(({ slug }) => slug));
 
-export function AddQuoteItem({
-  slug,
-  kind,
-}: {
-  slug: string;
-  kind?: PackageKind;
-}) {
-  const { selections, choose } = useContext(QuoteContext);
-  const selected = selections[slug];
-  const added = !!selected && (!kind || selected === kind);
-  return (
-    <button
-      className="btn ghost quote-add"
-      type="button"
-      aria-pressed={added}
-      onClick={() => choose(slug, kind ?? selected ?? "source")}
-    >
-      {added ? (
-        <>
-          <Check size={17} /> อยู่ในใบเสนอราคา
-        </>
-      ) : (
-        <>
-          <Plus size={17} /> เพิ่มลงใบเสนอราคา
-        </>
-      )}
-    </button>
-  );
-}
-
-export function QuoteCartLink() {
-  const { products, selections } = useContext(QuoteContext);
-  const count = products.filter((p) => selections[p.slug]).length;
-  return (
-    <Link href={quoteHref()}>
-      ตะกร้าใบเสนอราคา <span aria-label={`${count} รายการ`}>({count})</span>
-    </Link>
-  );
-}
-
-export function QuotePackages({
-  slug,
-  close,
-  price,
-}: {
-  slug: string;
-  close: () => void;
-  price: string;
-}) {
-  const router = useRouter();
-  const { choose, selections } = useContext(QuoteContext);
-  const [kind, setKind] = useState<PackageKind>("source");
-  const selected = selections[slug] ?? kind;
-  return (
-    <fieldset className="quote-packages">
-      <legend>เลือกแพ็กเกจ</legend>
-      <label>
-        <input
-          type="radio"
-          name={`package-${slug}`}
-          checked={selected === "source"}
-          onChange={() => {
-            setKind("source");
-            if (selections[slug]) choose(slug, "source");
-          }}
-        />
-        <span>
-          <b>{packageNames.source}</b>
-          <small>{price} ตามหน้าการ์ด · ทีมยืนยันความพร้อมของไฟล์</small>
-        </span>
-      </label>
-      <label>
-        <input
-          type="radio"
-          name={`package-${slug}`}
-          checked={selected === "service"}
-          onChange={() => {
-            setKind("service");
-            if (selections[slug]) choose(slug, "service");
-          }}
-        />
-        <span>
-          <b>{packageNames.service}</b>
-          <small>
-            {money(servicePrice.min)}–{money(servicePrice.max)} ต่อระบบ ·
-            ประเมินโลโก้ อบรม การนำเข้าจาก DMC ที่โรงเรียนอนุญาต
-            และเอกสารใบเสนอราคา TOR หรือใบเสร็จตามขอบเขตงาน
-          </small>
-        </span>
-      </label>
-      <div className="market-links">
-        <AddQuoteItem slug={slug} kind={selected} />
-        <a
-          className="market-primary"
-          href={quoteHref(slug)}
-          onClick={(event) => {
-            if (
-              event.metaKey ||
-              event.ctrlKey ||
-              event.shiftKey ||
-              event.altKey
-            )
-              return;
-            event.preventDefault();
-            choose(slug, selected);
-            close();
-            router.push(quoteHref(slug));
-          }}
-        >
-          ขอใบเสนอราคา
-        </a>
-      </div>
-    </fieldset>
-  );
-}
-
-export function ConsolidatedQuote({ initialSlug }: { initialSlug?: string }) {
-  const { products, selections, choose } = useContext(QuoteContext);
-  const [removed, setRemoved] = useState<string>();
-  const [draft, setDraft] = useState("");
-  const [error, setError] = useState("");
-  const items = products.flatMap((product) => {
-    const kind =
-      selections[product.slug] ??
-      (product.slug === initialSlug && removed !== initialSlug
-        ? "source"
-        : undefined);
-    return kind ? [{ product, kind }] : [];
-  });
-  const total = quoteTotals(items);
-  const totalLabel =
-    total.min === total.max
-      ? money(total.min)
-      : `${money(total.min)}–${money(total.max)}`;
-
-  function prepare(event: FormEvent<HTMLFormElement>) {
+  function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const form = new FormData(event.currentTarget);
-    const school = String(form.get("school")).trim();
-    const phone = String(form.get("phone")).trim();
-    const note = String(form.get("note")).trim();
-    if (
-      school.length < 2 ||
-      !/^[+0-9][0-9 ()-]{7,23}$/.test(phone) ||
-      phone.replace(/\D/g, "").length < 8
-    ) {
-      setError("กรุณาตรวจชื่อโรงเรียนและเบอร์โทรติดต่อ");
+    if (!entries.length) return;
+    const data = new FormData(event.currentTarget);
+    const school = String(data.get("school") ?? "").trim();
+    const person = String(data.get("person") ?? "").trim();
+    if (!school || !person) {
+      const field = event.currentTarget.elements.namedItem(
+        !school ? "school" : "person",
+      );
+      if (field instanceof HTMLInputElement) {
+        field.setCustomValidity("กรุณากรอกข้อมูล");
+        field.reportValidity();
+      }
       return;
     }
-    setError("");
-    setDraft(
-      [
-        "ขอใบเสนอราคารวมสำหรับโรงเรียน",
-        `ชื่อสถานศึกษา: ${school}`,
-        `เบอร์ติดต่อ: ${phone}`,
-        ...items.map(
-          ({ product, kind }, index) =>
-            `${index + 1}. ${product.name} · ${packageNames[kind]}`,
-        ),
-        `ยอดประเมิน: ${totalLabel}`,
-        note && `รายละเอียด: ${note}`,
-      ]
-        .filter(Boolean)
-        .join("\n"),
-    );
+    const note = String(data.get("note") ?? "").trim();
+    const message = [
+      "ขอใบเสนอราคาแพ็กเกจสำหรับโรงเรียน",
+      `ชื่อโรงเรียน: ${school}`,
+      `ผู้ติดต่อ: ${person}`,
+      `เบอร์โทร: ${data.get("phone")}`,
+      `หมวดงบประมาณ: ${data.get("budget")}`,
+      ...entries.map(({ slug, name }, index) => {
+        const packageName =
+          slug === "met-sport" ? `${name} (กีฬาสี + เกียรติบัตรออนไลน์)` : name;
+        return `${index + 1}. ${packageName} · ${schoolQuotePrice(slug)}`;
+      }),
+      total.amount && `${total.label}: ${total.amount}`,
+      total.pending,
+      note && `รายละเอียด: ${note}`,
+    ]
+      .filter(Boolean)
+      .join("\n");
+    setPrepared(message);
+    setCopied(false);
+    if (navigator.clipboard?.writeText) {
+      void navigator.clipboard
+        .writeText(message)
+        .then(() => setCopied(true))
+        .catch(() => {});
+    }
+    window.open(lineMessage(message), "_blank", "noopener,noreferrer");
   }
 
   return (
-    <section aria-labelledby="quote-cart-title" className="quote-cart">
-      <h3 id="quote-cart-title">ตะกร้าใบเสนอราคา · {items.length} ระบบ</h3>
-      {items.length === 0 ? (
+    <section
+      className="market-quote-selection"
+      aria-labelledby="quote-selection-title"
+    >
+      <h3 id="quote-selection-title">ตะกร้าใบเสนอราคา ({entries.length})</h3>
+      {!entries.length ? (
         <p>
-          เลือกโปรแกรมเพื่อรวมไว้ในคำขอเดียว{" "}
-          <Link href="/products">ดูระบบทั้งหมด →</Link>
+          เพิ่มโปรแกรมได้จาก <Link href="/products">รายการโปรแกรม</Link>{" "}
+          แล้วส่งคำขอรวมชุด
         </p>
       ) : (
         <>
-          <ul className="quote-items">
-            {items.map(({ product, kind }) => (
-              <li key={product.slug}>
-                <strong>{product.name}</strong>
-                <label>
-                  แพ็กเกจ
-                  <select
-                    value={kind}
-                    onChange={(event) => {
-                      choose(product.slug, event.target.value as PackageKind);
-                      setDraft("");
-                    }}
-                  >
-                    <option value="source">
-                      {packageNames.source} · {money(product.price_cents)}
-                    </option>
-                    <option value="service">{packageNames.service}</option>
-                  </select>
-                </label>
+          <p>{schoolPackage.label}</p>
+          <ul className="quote-selection-list">
+            {entries.map(({ slug, name }) => (
+              <li key={slug}>
+                <strong>{name}</strong>
+                <span>{schoolQuotePrice(slug)}</span>
                 <button
                   type="button"
-                  className="text-button"
-                  aria-label={`นำ ${product.name} ออก`}
+                  className="btn ghost"
+                  aria-label={`นำ ${name} ออก`}
                   onClick={() => {
-                    choose(product.slug);
-                    if (product.slug === initialSlug) setRemoved(initialSlug);
-                    setDraft("");
+                    updateQuoteSelection(slug);
+                    setRemoved(slug);
+                    setPrepared("");
                   }}
                 >
                   นำออก
@@ -298,67 +110,82 @@ export function ConsolidatedQuote({ initialSlug }: { initialSlug?: string }) {
               </li>
             ))}
           </ul>
-          <p className="quote-total">
-            ยอดประเมินรวม <strong>{totalLabel}</strong>
-          </p>
-          <p className="muted">
-            {total.hasTarget ? "รวมราคาเป้าหมายของบางระบบ " : ""}
-            ผู้ขายยืนยันราคาและเอกสารตามขอบเขตก่อนออกใบเสนอราคา
-          </p>
+          {total.amount && (
+            <p className="quote-estimate">
+              {total.label} <strong>{total.amount}</strong>
+            </p>
+          )}
+          {total.pending && <p className="muted">{total.pending}</p>}
+          <p className="muted">ทีมงานยืนยันราคาและขอบเขตส่งมอบในใบเสนอราคา</p>
           <form
             className="stack"
-            onSubmit={prepare}
-            onInput={() => {
-              setDraft("");
-              setError("");
-            }}
+            onSubmit={submit}
+            onChange={() => setPrepared("")}
           >
             <label>
               ชื่อโรงเรียน
               <input
                 name="school"
-                autoComplete="organization"
-                minLength={2}
-                maxLength={120}
                 required
+                maxLength={120}
+                autoComplete="organization"
+                onInput={(event) => event.currentTarget.setCustomValidity("")}
               />
             </label>
             <label>
-              เบอร์โทรติดต่อ
+              ชื่อผู้ติดต่อ
+              <input
+                name="person"
+                required
+                maxLength={100}
+                autoComplete="name"
+                onInput={(event) => event.currentTarget.setCustomValidity("")}
+              />
+            </label>
+            <label>
+              เบอร์โทร
               <input
                 name="phone"
-                type="tel"
-                autoComplete="tel"
-                maxLength={24}
                 required
+                type="tel"
+                pattern={String.raw`\+?\d[\d .\-]{6,18}\d`}
+                maxLength={22}
+                autoComplete="tel-national"
               />
             </label>
             <label>
-              ขอบเขตงาน / เอกสารที่ต้องการ
-              <textarea name="note" rows={3} maxLength={300} />
+              หมวดงบประมาณ
+              <select name="budget" defaultValue={schoolBudgetOptions[0]}>
+                {schoolBudgetOptions.map((item) => (
+                  <option key={item}>{item}</option>
+                ))}
+              </select>
             </label>
-            <button type="submit" className="market-primary">
-              เตรียมคำขอรวม
+            <Link href={schoolBudgetHref}>ดูแนวทางเตรียมงบและเอกสาร</Link>
+            <label>
+              รายละเอียดโครงการ (ถ้ามี)
+              <textarea name="note" maxLength={250} rows={3} />
+            </label>
+            <button className="market-primary" type="submit">
+              เปิด LINE พร้อมคำขอใบเสนอราคา
             </button>
-            {error && <p role="alert">{error}</p>}
           </form>
-          {draft && (
-            <div className="stack">
+          {prepared && (
+            <div className="stack market-budget">
               <p role="status">
-                เตรียมข้อความแล้ว กดเปิด LINE เพื่อตรวจและส่งให้ร้าน
+                {copied ? "คัดลอกข้อความแล้ว · " : ""}เปิดแชท {distributor}{" "}
+                แล้วกดส่งใน LINE
               </p>
-              <label>
-                สรุปคำขอ
-                <textarea rows={7} readOnly value={draft} />
-              </label>
+              <QuoteMessage prepared={prepared} />
               <a
-                className="btn"
-                href={sellerLine + encodeURIComponent(draft)}
+                className="market-primary"
+                href={lineMessage(prepared)}
                 target="_blank"
                 rel="noopener noreferrer"
               >
-                เปิด LINE เพื่อส่งคำขอรวม ↗
+                เปิดคำขออีกครั้ง · {lineId}
               </a>
+              <a href={shopPhone.href}>โทร {shopPhone.label}</a>
             </div>
           )}
         </>

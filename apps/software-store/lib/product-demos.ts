@@ -44,4 +44,18 @@ export const productDemos = [
     previewAlt:
       "หน้าจอ MET Attendance แสดงตัวกรอง สรุปการมาเรียน และรายชื่อนักเรียนสมมติ",
   },
+  {
+    slug: "met-sport",
+    name: "MET Sport",
+    category: "งานกีฬาสี",
+    stage: "interactive_demo",
+    description: "เลือกคู่แข่งขันจากตารางตัวอย่าง กรอกผล และดูอันดับคณะสีทันที",
+    highlights: [
+      "เลือกคู่แข่งขันจากตาราง",
+      "บันทึกและแก้ไขผลการแข่งขัน",
+      "ดูอันดับและแชร์สรุปเป็นข้อความ",
+    ],
+    preview: "/screenshots/demos/met-sport-clean.webp",
+    previewAlt: "หน้าจอ MET Sport แสดงช่องกรอกผลแข่งและอันดับคณะสีจากข้อมูลตัวอย่าง",
+  },
 ];

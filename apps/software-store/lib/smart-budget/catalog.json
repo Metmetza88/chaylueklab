@@ -1,0 +1,156 @@
+{
+  "demo": true,
+  "shop": {
+    "name": "ร้าน พ.สมนึก 2&3",
+    "address": "ตลาดสดอำเภอสตึก จ.บุรีรัมย์",
+    "taxId": "",
+    "logoPath": "",
+    "vatMode": "none"
+  },
+  "products": [
+    {
+      "id": "stem-circuit",
+      "category": "teaching",
+      "name": "ชุดทดลองวงจรไฟฟ้าพื้นฐาน",
+      "unit": "ชุด",
+      "priceSatang": 89000,
+      "autoLimit": 5
+    },
+    {
+      "id": "stem-mechanism",
+      "category": "teaching",
+      "name": "ชุดทดลองกลไกและรอก",
+      "unit": "ชุด",
+      "priceSatang": 125000,
+      "autoLimit": 5
+    },
+    {
+      "id": "stem-microscope",
+      "category": "teaching",
+      "name": "กล้องจุลทรรศน์สำหรับห้องเรียน",
+      "unit": "เครื่อง",
+      "priceSatang": 269000,
+      "autoLimit": 6
+    },
+    {
+      "id": "stem-model",
+      "category": "teaching",
+      "name": "ชุดโมเดลระบบสุริยะ",
+      "unit": "ชุด",
+      "priceSatang": 59000,
+      "autoLimit": 4
+    },
+    {
+      "id": "stem-beakers",
+      "category": "teaching",
+      "name": "ชุดบีกเกอร์พลาสติกและกระบอกตวง",
+      "unit": "ชุด",
+      "priceSatang": 43500,
+      "autoLimit": 6
+    },
+    {
+      "id": "stem-measurement",
+      "category": "teaching",
+      "name": "ชุดเครื่องมือวัดสำหรับกิจกรรม STEM",
+      "unit": "ชุด",
+      "priceSatang": 119000,
+      "autoLimit": 5
+    },
+    {
+      "id": "sports-football",
+      "category": "sports",
+      "name": "ลูกฟุตบอลฝึกซ้อมเบอร์ 5",
+      "unit": "ลูก",
+      "priceSatang": 42000,
+      "autoLimit": 8
+    },
+    {
+      "id": "sports-volleyball",
+      "category": "sports",
+      "name": "ลูกวอลเลย์บอลสำหรับโรงเรียน",
+      "unit": "ลูก",
+      "priceSatang": 48000,
+      "autoLimit": 8
+    },
+    {
+      "id": "sports-cones",
+      "category": "sports",
+      "name": "กรวยฝึกซ้อมคละสี 12 ชิ้น",
+      "unit": "ชุด",
+      "priceSatang": 36500,
+      "autoLimit": 5
+    },
+    {
+      "id": "sports-bibs",
+      "category": "sports",
+      "name": "เสื้อแบ่งทีมคละสี 12 ตัว",
+      "unit": "ชุด",
+      "priceSatang": 115000,
+      "autoLimit": 6
+    },
+    {
+      "id": "sports-scoreboard",
+      "category": "sports",
+      "name": "ป้ายคะแนนแบบพลิกสำหรับสนาม",
+      "unit": "ชุด",
+      "priceSatang": 149000,
+      "autoLimit": 4
+    },
+    {
+      "id": "sports-prizes",
+      "category": "sports",
+      "name": "ชุดเหรียญรางวัลกีฬาสี 36 เหรียญ",
+      "unit": "ชุด",
+      "priceSatang": 199000,
+      "autoLimit": 6
+    },
+    {
+      "id": "office-paper",
+      "category": "office",
+      "name": "กระดาษ A4 80 แกรม 5 รีม",
+      "unit": "ลัง",
+      "priceSatang": 69500,
+      "autoLimit": 8
+    },
+    {
+      "id": "office-pens",
+      "category": "office",
+      "name": "ปากกาลูกลื่นน้ำเงิน 50 ด้าม",
+      "unit": "กล่อง",
+      "priceSatang": 28000,
+      "autoLimit": 6
+    },
+    {
+      "id": "office-folders",
+      "category": "office",
+      "name": "แฟ้มสันกว้าง 12 เล่ม",
+      "unit": "แพ็ก",
+      "priceSatang": 87500,
+      "autoLimit": 6
+    },
+    {
+      "id": "office-markers",
+      "category": "office",
+      "name": "ปากกาไวต์บอร์ดคละสี 12 ด้าม",
+      "unit": "กล่อง",
+      "priceSatang": 33500,
+      "autoLimit": 6
+    },
+    {
+      "id": "office-laminator",
+      "category": "office",
+      "name": "เครื่องเคลือบบัตรและเอกสาร A3",
+      "unit": "เครื่อง",
+      "priceSatang": 329000,
+      "autoLimit": 4
+    },
+    {
+      "id": "office-ink",
+      "category": "office",
+      "name": "หมึกเติมเครื่องพิมพ์ 4 สี",
+      "unit": "ชุด",
+      "priceSatang": 119000,
+      "autoLimit": 8
+    }
+  ]
+}

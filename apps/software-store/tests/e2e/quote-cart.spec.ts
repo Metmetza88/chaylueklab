@@ -1,80 +1,65 @@
 import { expect, test } from "@playwright/test";
 
-test("catalog renders all twelve mockups and a usable sport demo", async ({
-  page,
-}) => {
-  await page.goto("/products");
-  await expect(page.locator(".product-card .mini-dashboard")).toHaveCount(12);
-  await expect(page.locator(".preview-met-certificate img")).toHaveAttribute(
-    "src",
-    /^data:image\/png/,
-  );
-  const sport = page.locator('[data-product-slug="met-sport"]');
-  await sport
-    .getByRole("link", { name: "ทดลองเล่น Demo", exact: true })
-    .click();
-  await page.getByLabel("รายการแข่งขัน").selectOption("1");
+test("sports results are readable on screen, shareable as text, and exportable as CSV", async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "share", {
+      configurable: true,
+      value: async ({ text }: ShareData) => {
+        document.body.dataset.sharedRanking = text;
+        document.body.dataset.shareCalls = String(
+          Number(document.body.dataset.shareCalls || 0) + 1,
+        );
+        await new Promise<void>((resolve) => setTimeout(resolve, 400));
+      },
+    });
+  });
+  await page.goto("/demo/met-sport");
+  await expect(page.getByLabel("คะแนนสีฟ้า")).toHaveValue("");
+  await expect(page.getByLabel("คะแนนสีทอง")).toHaveValue("");
+  await page.getByRole("button", { name: "บันทึกผลตัวอย่าง" }).click();
+  await expect(page.locator(".sport-rankings")).toContainText("25 คะแนน");
   await page.getByLabel("คะแนนสีฟ้า").fill("10");
-  await page.getByRole("button", { name: "บันทึกคะแนนตัวอย่าง" }).click();
-  await expect(
-    page.getByRole("status").filter({ hasText: "บันทึกคะแนนตัวอย่าง" }),
-  ).toBeVisible();
-  await expect(page.getByText("96 คะแนน", { exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "บันทึกคะแนนตัวอย่าง" }).click();
-  await expect(page.getByText("96 คะแนน", { exact: true })).toBeVisible();
+  await page.getByLabel("เลือกการแข่งขัน").selectOption("1");
+  await page.getByLabel("เลือกการแข่งขัน").selectOption("0");
+  await expect(page.getByLabel("คะแนนสีฟ้า")).toHaveValue("10");
+  await page.getByLabel("คะแนนสีทอง").fill("0");
+  await page.getByRole("button", { name: "บันทึกผลตัวอย่าง" }).click();
+  await expect(page.locator(".sport-rankings")).toContainText("28 คะแนน");
+  await expect(page.getByText(/บันทึกผล สีฟ้า 10–0 สีทอง แล้ว/)).toBeVisible();
+  await page.getByRole("button", { name: "แชร์สรุปอันดับ" }).dblclick();
+  await expect(page.locator("body")).toHaveAttribute(
+    "data-shared-ranking",
+    /1\. สีฟ้า — 28 คะแนน/,
+  );
+  await expect(page.locator("body")).toHaveAttribute("data-share-calls", "1");
+  const csv = page.getByRole("button", { name: "ดาวน์โหลดสรุป CSV" });
+  await expect(csv).toBeHidden();
+  await page.getByText("ส่งออกสำหรับ Excel / Numbers", { exact: true }).click();
   const download = page.waitForEvent("download");
-  await page.getByRole("button", { name: "ดาวน์โหลดสรุป CSV" }).click();
+  await csv.click();
   expect((await download).suggestedFilename()).toBe("met-sport-demo.csv");
+
+  await page.getByLabel("เลือกการแข่งขัน").selectOption("1");
+  await expect(page.getByLabel("คะแนนสีเขียว")).toHaveValue("");
+  await page.getByLabel("เลือกการแข่งขัน").selectOption("0");
+  await expect(page.getByLabel("คะแนนสีฟ้า")).toHaveValue("10");
 });
 
-test("a quote combines packages, persists selections and prepares one LINE message", async ({
-  page,
-}) => {
-  await page.goto("/products");
-  const sport = page.locator('[data-product-slug="met-sport"]');
-  const certificate = page.locator('[data-product-slug="met-certificate"]');
-  await sport
-    .getByRole("button", { name: "ดูรายละเอียด / ขอใบเสนอราคา" })
-    .click();
-  const dialog = page.getByRole("dialog");
-  const packageOption = dialog.getByRole("radio", {
-    name: /พร้อมติดตั้งและเอกสารจัดซื้อ/,
+test("a previous quote selection uses the current package rates after upgrade", async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem("chaylueklab-school-quotation", JSON.stringify({
+      "met-sport": "source",
+      "met-inventory": "service",
+    }));
   });
-  await packageOption.check();
-  expect((await packageOption.boundingBox())?.width).toBeLessThan(32);
-  expect(
-    await dialog.evaluate((element) => element.scrollWidth),
-  ).toBeLessThanOrEqual((await dialog.boundingBox())!.width + 1);
-  await dialog.getByRole("button", { name: "เพิ่มลงใบเสนอราคา" }).click();
-  await page.keyboard.press("Escape");
-  await certificate.getByRole("button", { name: "เพิ่มลงใบเสนอราคา" }).click();
-  await page
-    .locator(".page-heading")
-    .getByRole("link", { name: /ตะกร้าใบเสนอราคา/ })
-    .click();
-  await expect(
-    page.getByRole("heading", { name: "ตะกร้าใบเสนอราคา · 2 ระบบ" }),
-  ).toBeVisible();
-  await expect(page.locator(".quote-total")).toContainText("฿3,990–฿6,390");
+  await page.goto("/contact#quotation");
+  const quote = page.getByRole("region", { name: "ตะกร้าใบเสนอราคา (2)" });
+  await expect(quote.locator(".quote-estimate")).toContainText("ยอดประเมินปีแรก 7,400–10,000 บาท");
+  await quote.getByRole("button", { name: "นำ MET Sport ออก" }).click();
   await page.reload();
-  await expect(
-    page.getByRole("heading", { name: "ตะกร้าใบเสนอราคา · 2 ระบบ" }),
-  ).toBeVisible();
-  await page
-    .getByLabel("ชื่อโรงเรียน", { exact: true })
-    .fill("โรงเรียนตัวอย่าง");
-  await page.getByLabel("เบอร์โทรติดต่อ").fill("0810000000");
-  await page.getByRole("button", { name: "เตรียมคำขอรวม" }).click();
-  const handoff = await page
-    .getByRole("link", { name: "เปิด LINE เพื่อส่งคำขอรวม" })
-    .getAttribute("href");
-  expect(handoff).toContain("https://line.me/R/oaMessage/@125cbuuu/");
-  expect(decodeURIComponent(handoff!)).toContain("MET Sport");
-  expect(decodeURIComponent(handoff!)).toContain("MET Certificate");
-  await page.getByRole("button", { name: "นำ MET Certificate ออก" }).click();
-  await expect(
-    page.getByRole("link", { name: "เปิด LINE เพื่อส่งคำขอรวม" }),
-  ).toHaveCount(0);
+  const remaining = page.getByRole("region", { name: "ตะกร้าใบเสนอราคา (1)" });
+  await expect(remaining.locator(".quote-estimate")).toContainText("ยอดประเมินรายปี 3,500 บาท");
+  await expect(remaining).not.toContainText("MET Sport");
 });
 
 test("comparison limits selection to three products and includes procurement categories", async ({

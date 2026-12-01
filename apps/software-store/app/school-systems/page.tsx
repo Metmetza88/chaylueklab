@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import ProcurementDocuments from "@/components/ProcurementDocuments";
 import {
   ArrowRight,
   ClipboardCheck,
@@ -9,9 +10,12 @@ import {
   School,
 } from "lucide-react";
 import HomeFeatures from "@/components/HomeFeatures";
+import {
+  SchoolBudgetGuide,
+  SchoolSystemStandards,
+} from "@/components/SchoolBuyingGuide";
 import SellerDetails from "@/components/SellerDetails";
-import { quoteHref } from "@/lib/marketplace";
-import { money, servicePrice } from "@/lib/procurement";
+import { catalogHref, quoteHref } from "@/lib/marketplace";
 import styles from "./school-systems.module.css";
 
 export const metadata: Metadata = {
@@ -30,6 +34,7 @@ const modules = [
   {
     name: "เลือกตั้งสภานักเรียน",
     description: "สอบถามขอบเขตงานและการตรวจสิทธิ์ผู้ลงคะแนนก่อนจัดโครงการ",
+    demo: "met-vote",
   },
   {
     name: "รับสมัครและมอบตัว",
@@ -110,6 +115,9 @@ export default function SchoolSystems() {
             <a className="btn ghost" href="#procurement">
               ข้อมูลจัดซื้อและโดเมน
             </a>
+            <a className="btn ghost" href="#budget-planning">
+              เตรียมงบและเอกสาร
+            </a>
           </div>
         </div>
         <aside className={styles.signals}>
@@ -148,25 +156,22 @@ export default function SchoolSystems() {
       </section>
 
       <HomeFeatures />
+      <SchoolSystemStandards />
       <section className={styles.section} id="packages">
-        <h2>เลือกขอบเขตการติดตั้ง</h2>
+        <h2>เลือกแพ็กเกจโรงเรียน</h2>
         <div className={styles.procurement}>
           <article>
-            <h3>ติดตั้งเอง</h3>
-            <p>
-              ราคาเริ่มต้นตามแคตตาล็อก ตรวจความพร้อมของไฟล์ คู่มือ
-              และพื้นที่ใช้งานก่อนสั่งซื้อ
-            </p>
-            <Link className="btn ghost" href="/products">
-              เลือกโปรแกรม
+            <h3>ราคาแยกตามโปรแกรม</h3>
+            <p>ดูราคาและรอบค่าบริการของแต่ละระบบ หรือขอประเมินตามขอบเขตงาน</p>
+            <Link className="btn ghost" href={catalogHref}>
+              ดูโปรแกรมและราคา
             </Link>
           </article>
           <article>
             <h3>พร้อมติดตั้งและเอกสารจัดซื้อ</h3>
             <p>
-              {money(servicePrice.min)}–{money(servicePrice.max)} ต่อระบบ ·
-              ประเมินโลโก้ การนำเข้า DMC ตามสิทธิ์โรงเรียน อบรม
-              และเอกสารตามขอบเขต
+              ตั้งค่าโลโก้ นำเข้าข้อมูลจากไฟล์ DMC ที่โรงเรียนจัดเตรียม อบรม
+              และเตรียมเอกสารตามขอบเขตในใบเสนอราคา
             </p>
             <Link className="btn ghost" href={quoteHref()}>
               ขอประเมินการติดตั้ง
@@ -181,6 +186,7 @@ export default function SchoolSystems() {
           </article>
         </div>
       </section>
+      <SchoolBudgetGuide />
       <section className={styles.section} id="procurement">
         <h2>ราคา เอกสารจัดซื้อ และโดเมนโรงเรียน</h2>
         <div className={styles.procurement}>
@@ -235,9 +241,22 @@ export default function SchoolSystems() {
         </div>
       </section>
 
+      <section className={styles.section} id="procurement-samples">
+        <h2>เอกสารเบิกงบ</h2>
+        <ProcurementDocuments />
+      </section>
+
       <section className={styles.section}>
         <h2>ก่อนเปิดให้ใช้ข้อมูลจริง</h2>
         <div className={styles.faq}>
+          <details>
+            <summary>ใช้คู่กับเว็บไซต์ .ac.th และระบบเดิมของโรงเรียนได้ไหม</summary>
+            <p>
+              โรงเรียนใช้เว็บไซต์หรือ CMS เดิมเป็นหน้าข่าวสารและเพิ่มลิงก์ไปยังระบบงานที่เลือกได้
+              งานส่งข้อมูลเข้า DMC หรือดำเนินรายการใน e-GP ใช้ตามขั้นตอนของต้นสังกัด
+              ทีมงานช่วยเตรียมไฟล์หรือเอกสารประกอบตามขอบเขตในใบเสนอราคา
+            </p>
+          </details>
           <details>
             <summary>ย้ายจาก Excel หรือเชื่อมกับระบบเดิมได้อย่างไร</summary>
             <p>

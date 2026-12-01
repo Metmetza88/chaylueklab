@@ -2,29 +2,31 @@
 
 import Link from "next/link";
 import { useId, useRef } from "react";
-import { QuotePackages } from "./QuoteCart";
-import { procurementHref } from "@/lib/marketplace";
-import { DialogTitle } from "./MarketplaceControls";
+import { quoteHref } from "@/lib/marketplace";
+import type { storeOffer } from "@/lib/store-offers";
+import { DialogTitle, StoreDialogButton } from "./StoreDialogs";
+import { AddToQuote, QuoteCartLink } from "./QuoteSelection";
+import {
+  distributor,
+  lineId,
+  shopLocation,
+  shopPhone,
+} from "@/lib/procurement";
+import SchoolPackage from "./SchoolPackage";
 
 export default function ProductQuote({
   slug,
   name,
-  hasDemo,
-  seller,
   description,
   features,
-  price,
-  ready,
+  offer,
   sport,
 }: {
   slug: string;
   name: string;
-  hasDemo: boolean;
-  seller: React.ReactNode;
   description: string;
   features: string[];
-  price: string;
-  ready: boolean;
+  offer: ReturnType<typeof storeOffer>;
   sport: boolean;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -56,42 +58,48 @@ export default function ProductQuote({
               : "เอกสารประกอบการเบิกงบโครงการ"}
           </strong>
           <p className="market-quote-price">
-            <strong>{price}</strong>
-            <span>
-              {ready
-                ? "ราคาตามแคตตาล็อก"
-                : "ราคาเป้าหมาย · ขอประเมินการติดตั้ง"}
-            </span>
+            <strong>{offer.label}</strong>
           </p>
           <p>
             แจ้งขอบเขตงาน จำนวนผู้ใช้ และรายการเอกสารที่โรงเรียนต้องการ
             ทีมงานจะยืนยันราคาและขอบเขตก่อนส่งใบเสนอราคา
           </p>
         </div>
-        <QuotePackages
-          slug={slug}
-          price={price}
-          close={() => dialog.current?.close()}
-        />
-        {seller}
+        <SchoolPackage slug={slug} />
         <div className="market-links">
-          <Link href={procurementHref} onClick={() => dialog.current?.close()}>
-            ดูเอกสารเบิกงบ
+          <AddToQuote slug={slug} />
+          <QuoteCartLink />
+        </div>
+        <p>
+          ออกเอกสารในนาม {distributor} · {shopLocation} ·{" "}
+          <a href={shopPhone.href}>โทร {shopPhone.label}</a> · LINE OA {lineId}
+        </p>
+        <p className="muted">
+          รองรับการจัดซื้อวิธีเฉพาะเจาะจงตามระเบียบและเงื่อนไขที่สถานศึกษากำหนด
+        </p>
+        <div className="market-links">
+          <Link
+            className="market-primary"
+            href={quoteHref(slug)}
+            onClick={() => dialog.current?.close()}
+          >
+            ขอใบเสนอราคา
           </Link>
+          <StoreDialogButton
+            name="procurement"
+            beforeOpen={() => dialog.current?.close()}
+          >
+            ดูเอกสารเบิกงบ
+          </StoreDialogButton>
           <Link
             href={`/products/${slug}`}
             onClick={() => dialog.current?.close()}
           >
             ดูข้อมูลระบบฉบับเต็ม
           </Link>
-          {hasDemo && (
-            <Link
-              href={`/demo/${slug}`}
-              onClick={() => dialog.current?.close()}
-            >
-              ทดลองระบบ
-            </Link>
-          )}
+          <Link href={`/demo/${slug}`} onClick={() => dialog.current?.close()}>
+            เปิดเดโมเต็มหน้า
+          </Link>
         </div>
       </dialog>
     </>

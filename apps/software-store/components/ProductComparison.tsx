@@ -2,14 +2,18 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import {
-  budgetCategories,
-  displayStatus,
-  hasLocalDemo,
-  money,
-} from "@/lib/procurement";
 import { quoteHref } from "@/lib/marketplace";
-import { AddQuoteItem } from "./QuoteCart";
+import { schoolQuotePrice } from "@/lib/school-prices";
+import { storeOffer } from "@/lib/store-offers";
+import { AddToQuote } from "./QuoteSelection";
+
+const budgetCategories: Record<string, string> = {
+  เว็บไซต์และประชาสัมพันธ์: "เผยแพร่ข้อมูลและประชาสัมพันธ์",
+  รับสมัครและทะเบียน: "ทะเบียนและงานรับสมัคร",
+  วิชาการ: "วิชาการและการจัดการเรียนรู้",
+  กิจกรรมและบริการ: "กิจกรรมและบริการนักเรียน",
+  บริหารและธุรการ: "บริหารและธุรการ",
+};
 
 type Item = {
   slug: string;
@@ -17,7 +21,6 @@ type Item = {
   category: string;
   features: string[];
   status: string;
-  price_cents: number;
 };
 
 export default function ProductComparison({ products }: { products: Item[] }) {
@@ -98,12 +101,9 @@ export default function ProductComparison({ products }: { products: Item[] }) {
               </thead>
               <tbody>
                 <tr>
-                  <th scope="row">ราคาไฟล์ระบบ</th>
+                  <th scope="row">ราคาแพ็กเกจโรงเรียน</th>
                   {rows.map((p) => (
-                    <td key={p.slug}>
-                      {p.status === "ready" ? "เริ่มต้น" : "ราคาเป้าหมาย"}{" "}
-                      {money(p.price_cents)}
-                    </td>
+                    <td key={p.slug}>{schoolQuotePrice(p.slug)}</td>
                   ))}
                 </tr>
                 <tr>
@@ -130,7 +130,7 @@ export default function ProductComparison({ products }: { products: Item[] }) {
                   <th scope="row">สถานะ</th>
                   {rows.map((p) => (
                     <td key={p.slug}>
-                      {displayStatus(p.status, hasLocalDemo(p.slug))}
+                      {storeOffer(p.status).label}
                     </td>
                   ))}
                 </tr>
@@ -138,7 +138,7 @@ export default function ProductComparison({ products }: { products: Item[] }) {
                   <th scope="row">ใบเสนอราคา</th>
                   {rows.map((p) => (
                     <td key={p.slug}>
-                      <AddQuoteItem slug={p.slug} />
+                      <AddToQuote slug={p.slug} />
                     </td>
                   ))}
                 </tr>
