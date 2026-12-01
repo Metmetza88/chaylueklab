@@ -6,6 +6,10 @@ test("sports results are readable on screen, shareable as text, and exportable a
       configurable: true,
       value: async ({ text }: ShareData) => {
         document.body.dataset.sharedRanking = text;
+        document.body.dataset.shareCalls = String(
+          Number(document.body.dataset.shareCalls || 0) + 1,
+        );
+        await new Promise<void>((resolve) => setTimeout(resolve, 400));
       },
     });
   });
@@ -15,15 +19,19 @@ test("sports results are readable on screen, shareable as text, and exportable a
   await page.getByRole("button", { name: "บันทึกผลตัวอย่าง" }).click();
   await expect(page.locator(".sport-rankings")).toContainText("25 คะแนน");
   await page.getByLabel("คะแนนสีฟ้า").fill("10");
+  await page.getByLabel("เลือกการแข่งขัน").selectOption("1");
+  await page.getByLabel("เลือกการแข่งขัน").selectOption("0");
+  await expect(page.getByLabel("คะแนนสีฟ้า")).toHaveValue("10");
   await page.getByLabel("คะแนนสีทอง").fill("0");
   await page.getByRole("button", { name: "บันทึกผลตัวอย่าง" }).click();
   await expect(page.locator(".sport-rankings")).toContainText("28 คะแนน");
   await expect(page.getByText(/บันทึกผล สีฟ้า 10–0 สีทอง แล้ว/)).toBeVisible();
-  await page.getByRole("button", { name: "แชร์สรุปอันดับ" }).click();
+  await page.getByRole("button", { name: "แชร์สรุปอันดับ" }).dblclick();
   await expect(page.locator("body")).toHaveAttribute(
     "data-shared-ranking",
     /1\. สีฟ้า — 28 คะแนน/,
   );
+  await expect(page.locator("body")).toHaveAttribute("data-share-calls", "1");
   const csv = page.getByRole("button", { name: "ดาวน์โหลดสรุป CSV" });
   await expect(csv).toBeHidden();
   await page.getByText("ส่งออกสำหรับ Excel / Numbers", { exact: true }).click();

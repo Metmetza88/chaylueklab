@@ -18,16 +18,19 @@ const matches = [
   { title: "ฟุตซอล · รอบแบ่งกลุ่ม", time: "14:30", home: 2, away: 0 },
 ];
 type Score = { home: number; away: number };
+type ScoreDraft = Partial<Record<keyof Score, string>>;
 
 export default function SportDemo() {
   const [results, setResults] = useState<Record<number, Score>>({});
+  const [drafts, setDrafts] = useState<Record<number, ScoreDraft>>({});
   const [eventIndex, setEventIndex] = useState(0);
-  const [attempt, setAttempt] = useState(0);
   const [notice, setNotice] = useState("");
   const [shareNotice, setShareNotice] = useState("");
   const [showShareText, setShowShareText] = useState(false);
   const matchPicker = useRef<HTMLSelectElement>(null);
+  const sharing = useRef(false);
   const event = matches[eventIndex];
+  const draft = drafts[eventIndex];
   const rankings = teams
     .map((team, index) => ({
       ...team,
@@ -59,6 +62,14 @@ export default function SportDemo() {
     setNotice("");
   }
 
+  function editScore(side: keyof Score, value: string) {
+    setDrafts((previous) => ({
+      ...previous,
+      [eventIndex]: { ...previous[eventIndex], [side]: value },
+    }));
+    setNotice("");
+  }
+
   function record(submit: FormEvent<HTMLFormElement>) {
     submit.preventDefault();
     const data = new FormData(submit.currentTarget);
@@ -81,20 +92,26 @@ export default function SportDemo() {
   }
 
   async function shareRanking() {
-    if (typeof navigator.share === "function") {
-      try {
-        await navigator.share({ text: summary });
-        return;
-      } catch (error) {
-        if (error instanceof Error && error.name === "AbortError") return;
-      }
-    }
+    if (sharing.current) return;
+    sharing.current = true;
     try {
-      await navigator.clipboard.writeText(summary);
-      setShareNotice("คัดลอกสรุปอันดับแล้ว วางในแชท LINE ได้เลย");
-    } catch {
-      setShowShareText(true);
-      setShareNotice("แตะช่องสรุปด้านล่างเพื่อเลือกและคัดลอกข้อความ");
+      if (typeof navigator.share === "function") {
+        try {
+          await navigator.share({ text: summary });
+          return;
+        } catch (error) {
+          if (error instanceof Error && error.name === "AbortError") return;
+        }
+      }
+      try {
+        await navigator.clipboard.writeText(summary);
+        setShareNotice("คัดลอกสรุปอันดับแล้ว วางในแชท LINE ได้เลย");
+      } catch {
+        setShowShareText(true);
+        setShareNotice("แตะช่องสรุปด้านล่างเพื่อเลือกและคัดลอกข้อความ");
+      }
+    } finally {
+      sharing.current = false;
     }
   }
 
@@ -127,18 +144,15 @@ export default function SportDemo() {
               </select>
             </label>
             <h2>2. กรอกคะแนนทั้งสองสี</h2>
-            <form
-              key={`${eventIndex}-${attempt}`}
-              className="sport-score-form"
-              onSubmit={record}
-            >
+            <form className="sport-score-form" onSubmit={record}>
               <label>
                 คะแนน{teams[event.home].name}
                 <input
                   type="number"
                   inputMode="numeric"
                   name="home"
-                  defaultValue={results[eventIndex]?.home ?? ""}
+                  value={draft?.home ?? results[eventIndex]?.home ?? ""}
+                  onChange={(change) => editScore("home", change.target.value)}
                   placeholder="เช่น 2"
                   required
                   min={0}
@@ -151,7 +165,8 @@ export default function SportDemo() {
                   type="number"
                   inputMode="numeric"
                   name="away"
-                  defaultValue={results[eventIndex]?.away ?? ""}
+                  value={draft?.away ?? results[eventIndex]?.away ?? ""}
+                  onChange={(change) => editScore("away", change.target.value)}
                   placeholder="เช่น 1"
                   required
                   min={0}
@@ -258,8 +273,8 @@ export default function SportDemo() {
           type="button"
           onClick={() => {
             setResults({});
+            setDrafts({});
             setEventIndex(0);
-            setAttempt((value) => value + 1);
             setNotice("ล้างผลตัวอย่างแล้ว");
             setShareNotice("");
             setShowShareText(false);
