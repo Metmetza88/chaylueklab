@@ -47,7 +47,7 @@ function search() {
   } else {
     const params=new URLSearchParams();
     if(field.value.trim())params.set('q',field.value.trim());
-    location.hash=params.size?`/catalog?${params}`:'/catalog';
+    location.href=params.size?`/#/catalog?${params}`:'/#/catalog';
   }
 }
 function addChat(question,answer) {
@@ -105,8 +105,11 @@ document.addEventListener('click',event=>{
   }
 });
 export function syncMarketplace(path) {
-  for(const link of document.querySelectorAll('.market-bottom a[href^="#/"]')){
-    if(link.getAttribute('href')==='#'+path)link.setAttribute('aria-current','page');
+  for(const link of document.querySelectorAll('#navigation a, .school-subnav a, .market-bottom a')){
+    const destination=new URL(link.href);
+    const targetPath=destination.hash.startsWith('#/')?destination.hash.slice(1):destination.pathname;
+    const section=(targetPath==='/demo'||targetPath==='/systems')&&path.startsWith(targetPath+'/');
+    if(destination.origin===location.origin&&(targetPath===path||section))link.setAttribute('aria-current','page');
     else link.removeAttribute('aria-current');
   }
   if (!topSearch.hidden && path==='/catalog'){

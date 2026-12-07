@@ -2,7 +2,7 @@ name: Education 2570 - Quality and Safe Preview
 
 on:
   pull_request:
-    branches: [main]
+    branches: [main, 'codex/education-live-school-packages-20261128']
     paths: ['education-2570/**', '.github/workflows/education-2570.yml']
   push:
     branches: ['feature/education-2570']
@@ -23,7 +23,7 @@ concurrency:
 
 jobs:
   quality:
-    name: Lint, Tests, Security, Build, E2E
+    name: Lint, TypeScript, Tests, Security, Build, E2E
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -54,6 +54,8 @@ jobs:
         run: npm ci --ignore-scripts --no-audit --no-fund
       - name: ESLint
         run: npm run lint
+      - name: TypeScript
+        run: npm run typecheck
       - name: Unit, API contract and security tests
         run: npm test
       - name: PostgreSQL migration and two-school RLS integration

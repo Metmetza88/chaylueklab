@@ -48,5 +48,23 @@
         }
       ]
     }
+  ],
+  "rewrites": [
+    {
+      "source": "/systems/:slug(met-sport|met-school-pro|met-admission|met-attendance)",
+      "destination": "/systems/:slug/index.html"
+    },
+    {
+      "source": "/demo/:slug(met-sport|met-school-pro|met-admission|met-attendance)",
+      "destination": "/demo/:slug/index.html"
+    },
+    {
+      "source": "/store/:slug([a-z0-9-]+)",
+      "destination": "/store/:slug/index.html"
+    },
+    {
+      "source": "/:page(education|systems|demo|compare|guide|quote|procurement|contact|store|showcase|card|services|website-business|line-oa|ai-automation|line-liff)",
+      "destination": "/:page/index.html"
+    }
   ]
 }

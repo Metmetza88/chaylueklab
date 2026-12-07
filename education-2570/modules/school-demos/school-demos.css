@@ -1,0 +1,353 @@
+.school-demo-session {
+  display: grid;
+  gap: 16px;
+}
+
+.school-demo-toolbar,
+.school-demo-session .row,
+.school-demo-session .btn {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.school-demo-toolbar .button {
+  gap: 8px;
+}
+
+.school-demo-toolbar [role="status"] {
+  color: #146246;
+}
+
+.school-demo-session .spaced {
+  justify-content: space-between;
+}
+
+.school-demo-session .btn,
+.school-demo-session .button {
+  width: fit-content;
+  justify-content: center;
+}
+
+.school-demo-session .ghost {
+  background: white;
+  color: var(--navy);
+  border-color: var(--line);
+}
+
+.school-demo-session .ghost:hover {
+  background: var(--sky);
+  color: var(--navy);
+}
+
+.school-demo-session .stack {
+  display: grid;
+  gap: 12px;
+}
+
+.school-demo-session .stack > :is(h3, p) {
+  margin-bottom: 0;
+}
+
+.school-demo-session label:not(.check) {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+}
+
+.school-demo-session :is(input, select, textarea) {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.school-demo-session .check {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.school-demo-session summary {
+  cursor: pointer;
+  color: var(--navy);
+  font-weight: 700;
+}
+
+.school-demo-layout {
+  display: grid;
+  grid-template-columns: minmax(160px, 205px) minmax(0, 1fr);
+  gap: 14px;
+  align-items: start;
+}
+
+.school-demo-layout aside {
+  padding: 12px;
+  display: grid;
+  gap: 7px;
+  background: var(--sky);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.school-demo-layout aside button {
+  text-align: start;
+  background: white;
+  color: var(--navy);
+  border-color: var(--line);
+}
+
+.school-demo-layout aside button[aria-pressed="true"] {
+  color: white;
+  background: var(--navy);
+  border-color: var(--navy);
+}
+
+.school-demo-brand {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  font-weight: 700;
+  color: var(--navy);
+  padding: 4px;
+}
+
+.school-demo-brand svg {
+  flex: none;
+}
+
+.school-demo-brand small {
+  display: block;
+  font-size: .65rem;
+}
+
+.school-demo-content,
+.sport-demo-board,
+.sport-panel {
+  padding: clamp(14px, 3vw, 26px);
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.school-demo-content {
+  border-top-width: 4px;
+  background: white;
+}
+
+.school-demo-session .status {
+  display: inline-block;
+  width: fit-content;
+  padding: 4px 10px;
+  border-radius: 9px;
+  background: var(--sky);
+  color: var(--navy);
+  font-size: .83rem;
+  font-weight: 700;
+}
+
+.school-demo-session .stats-grid,
+.school-demo-session .info-grid,
+.school-demo-session .form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.school-demo-session .stat-card {
+  display: grid;
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--sky);
+}
+
+.school-demo-session .stat-card strong {
+  color: var(--navy);
+  font-size: 1.35rem;
+}
+
+.school-demo-session .info-grid {
+  margin-top: 12px;
+}
+
+.school-demo-session .school-hero {
+  border-radius: var(--radius);
+  background: var(--sky);
+  padding: clamp(16px, 4vw, 36px);
+}
+
+.school-demo-session .school-card-logo {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  margin-bottom: 16px;
+  border-radius: 12px;
+  background: var(--navy);
+  font-size: 1.4rem;
+  font-weight: 700;
+}
+
+.school-demo-print {
+  display: none;
+  page: met-admission;
+}
+
+.sport-demo-board {
+  background: var(--sky);
+}
+
+.sport-demo-header {
+  display: flex;
+  align-items: start;
+  gap: 14px;
+}
+
+.sport-demo-header svg {
+  flex: none;
+  color: var(--navy);
+}
+
+.sport-demo-header h2 {
+  margin-bottom: 4px;
+}
+
+.sport-workspace {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.sport-panel {
+  background: white;
+}
+
+.sport-panel h2 {
+  font-size: 1.2rem;
+}
+
+.sport-match-picker {
+  margin-bottom: 16px;
+}
+
+.sport-score-form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.sport-score-form button {
+  grid-column: 1 / -1;
+}
+
+.sport-rankings,
+.sport-matches {
+  margin: 14px 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sport-rankings li,
+.medal-list article {
+  border-bottom: 1px solid var(--line);
+  padding: 8px 0;
+}
+
+.sport-rankings li,
+.sport-matches button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.sport-matches button {
+  width: 100%;
+  color: var(--navy);
+  background: white;
+  border-color: var(--line);
+  padding: 8px 12px;
+  text-align: start;
+  margin-bottom: 7px;
+}
+
+.sport-matches button[aria-pressed="true"] {
+  border-color: var(--blue);
+}
+
+.sport-matches :is(small, strong) {
+  display: block;
+}
+
+.sport-matches button > span:last-child {
+  flex: none;
+  font-size: .8rem;
+}
+
+.sport-status {
+  min-height: 1.65em;
+  margin: 8px 0 0;
+  color: #146246;
+}
+
+.sport-hint {
+  color: var(--muted);
+  font-size: .9rem;
+}
+
+.sport-schedule,
+.sport-export {
+  margin-top: 14px;
+}
+
+.sport-medals {
+  margin-top: 16px;
+}
+
+.medal-list article .row {
+  margin: 7px 0;
+}
+
+.medal-list button {
+  background: var(--sky);
+  color: var(--navy);
+  border-color: var(--line);
+}
+
+@media (max-width: 760px) {
+  .school-demo-layout,
+  .sport-workspace {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .school-demo-layout aside {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .school-demo-brand {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 470px) {
+  .school-demo-session .form-grid,
+  .school-demo-session .info-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@page met-admission {
+  size: A4;
+  margin: 20mm;
+}
+
+@media print {
+  body:has(.school-demo-print) :not(
+    :has(.school-demo-print),
+    .school-demo-print,
+    .school-demo-print *
+  ) {
+    display: none !important;
+  }
+  .school-demo-print {
+    display: block;
+    width: 100%;
+  }
+}

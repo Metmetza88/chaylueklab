@@ -1,22 +1,22 @@
 export const lineMessage = message => `https://line.me/R/oaMessage/%40125cbuuu/?${encodeURIComponent(message)}`;
 export const greetingLine = lineMessage('สวัสดีครับ สนใจแพ็กเกจระบบโรงเรียน ขอรายละเอียดและนัดสาธิตครับ');
 export const procurementLine = lineMessage('สวัสดีครับ ขอรับไฟล์ตัวอย่างเอกสารเบิกงบสำหรับโรงเรียนครับ');
-export const procurementDocs = 'https://store.chaylueklab.com/school-systems#procurement-samples';
+export const procurementDocs = '/procurement';
 export const sports = {
   slug: 'met-sport',
-  name: 'ระบบบริหารจัดการแข่งขันกีฬาสีภายในโรงเรียน',
-  tagline: 'MET Sport · จัดทีมสีและบันทึกผลการแข่งขัน',
+  name: 'MET Sport',
+  tagline: 'MET Sport · กีฬาสี จัดทีมสีและบันทึกผลการแข่งขัน',
   description: 'ทดลองจัดตารางและบันทึกผลการแข่งขันกีฬาสี สั่งทำตามขอบเขตโครงการได้',
   category: 'activities',
   status: 'development',
   image: '/assets/met-sport-demo.webp',
   features: ['จัดทีมสี', 'บันทึกผลแข่งขัน'],
   price: 'ขอใบเสนอราคา',
-  offer: 'เปิดรับออเดอร์ · พร้อมวางระบบ',
-  demo: 'https://store.chaylueklab.com/demo/met-sport',
+  offer: 'เดโมโต้ตอบ · อยู่ระหว่างพัฒนา',
+  demo: '/demo/met-sport',
   limitations: 'เดโมใช้ข้อมูลสมมติ ร้านจะยืนยันราคา วันติดตั้ง และขอบเขตในใบเสนอราคา',
-  detail: 'https://store.chaylueklab.com/products/met-sport',
-  quote: '#/quote?module=activities&interest=met-sport',
+  detail: '/systems/met-sport',
+  quote: '/quote?module=met-sport',
   quoteNote: 'สนใจ MET Sport ระบบบริหารจัดการแข่งขันกีฬาสีภายในโรงเรียน'
 };
 

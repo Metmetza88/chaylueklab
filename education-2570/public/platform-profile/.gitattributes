@@ -1,0 +1,2 @@
+*.pdf binary
+*.vcf -text whitespace=cr-at-eol

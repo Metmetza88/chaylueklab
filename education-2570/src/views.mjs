@@ -1,3 +1,8 @@
+import { esc, head } from './view-helpers.mjs';
+import { schoolCards } from './school-pages.mjs';
+import { storeProducts } from './unified-store.mjs';
+import { schoolProducts } from './school-products.mjs';
+export { esc, head };
 import { dashboardMarkup } from "./dashboard-samples.mjs";
 import { categories, modules, statusLabels } from './catalog.mjs';
 import { greetingLine, marketIcon, procurementDocs, procurementLine, sports } from './marketplace.mjs';
@@ -9,17 +14,10 @@ const starterDemos = [
   ['smart-certificate', 'ลองทำเกียรติบัตร']
 ];
 const entryLinks = [
-  ['▤', 'ดูโปรแกรม', 'ค้นหา เปรียบเทียบ และดูรายละเอียด', '#/catalog'],
-  ['▷', 'ทดลองระบบ', 'รับสมัคร เช็กชื่อ ข้อสอบ และเกียรติบัตร', '#/demos'],
+  ['▤', 'ดูโปรแกรม', 'ค้นหา เปรียบเทียบ และดูรายละเอียด', '/systems'],
+  ['▷', 'ทดลองระบบ', 'รับสมัคร เช็กชื่อ ข้อสอบ และเกียรติบัตร', '/demo'],
   ['≡', 'ราคาและเอกสารจัดซื้อ', 'เตรียมคำขอใบเสนอราคาและดูแบบฟอร์ม', '#/quote'],
   ['⌂', 'เข้าพื้นที่โรงเรียน', 'เข้าสู่ระบบด้วยบัญชีครูหรือผู้ดูแล', '#/workspace']
-];
-const storeDemos = [
-  ['กีฬาสี', 'MET Sport', 'บันทึกเหรียญและดูอันดับทีมสี', 'met-sport'],
-  ['เช็กชื่อ', 'MET Attendance', 'เช็กชื่อรายคาบและดาวน์โหลด CSV', 'met-attendance'],
-  ['เลือกตั้งสภา', 'MET Vote', 'ลงคะแนนตัวอย่างและดูกราฟผลทันที', 'met-vote'],
-  ['รับสมัครนักเรียน', 'MET Admission', 'ส่งใบสมัคร ตรวจ และประกาศผล', 'met-admission'],
-  ['เว็บไซต์โรงเรียน', 'MET School Pro', 'จัดหน้าโรงเรียนและประกาศข่าว', 'met-school-pro']
 ];
 const homeFeatures = [
   ['students','งานทะเบียน','วางขั้นตอนตั้งแต่รับสมัคร จัดห้องเรียน ไปจนถึงดูประวัตินักเรียน','รับสมัครและทะเบียน'],
@@ -31,17 +29,14 @@ const homeQuestions = [
   ['มีทีมงานอบรมการใช้งานให้หรือไม่','ระบุได้ในคำขอใบเสนอราคาว่าต้องการอบรมให้ใคร กี่คน และอยากอบรมแบบไหน ทีมงานจะยืนยันรูปแบบ ขอบเขต และค่าใช้จ่ายก่อนเริ่มงาน'],
   ['ข้อมูลนักเรียนปลอดภัยแค่ไหน','เดโมใช้ข้อมูลสมมติ ไม่ควรกรอกข้อมูลนักเรียนจริง พื้นที่โรงเรียนตรวจบัญชีและสิทธิ์ตามโรงเรียน ก่อนนำข้อมูลจริงเข้าใช้ควรยืนยันสิทธิ์ผู้ใช้และแนวทางจัดเก็บข้อมูลร่วมกัน']
 ];
-/** Escape ข้อมูลก่อนประกอบ HTML เพื่อไม่ให้ข้อความกลายเป็นสคริปต์ */
-export const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
 const publicStatus = module => module.offer || module.status === 'unavailable' || module.status === 'development' ? 'order' : module.status;
-const publicLabel = module => publicStatus(module) === 'order' ? 'เปิดรับออเดอร์ · พร้อมวางระบบ' : statusLabels[module.status];
+const publicLabel = module => publicStatus(module) === 'order' ? 'อยู่ระหว่างพัฒนา · สอบถามขอบเขตได้' : statusLabels[module.status];
 const publicLimitations = module => module.limitations.replace(
   'ยังไม่เปิดใช้งานจริง','ตัวอย่างใช้ข้อมูลสมมติ ขอบเขตและกำหนดติดตั้งยืนยันในใบเสนอราคา',
 );
 const demoLink = module => module.demo ?? `#/demo/${module.slug}`;
 export const badge = module => `<span class="badge ${publicStatus(module)==='order'?'ready':esc(module.status)}">${esc(publicLabel(module))}</span>`;
 export const categoryName = slug => categories.find(c => c.slug === slug)?.name ?? slug;
-export const head = (title, text = '') => `<div class="page-head"><div class="container"><div class="breadcrumb"><a href="#/">หน้าหลัก</a> / ${esc(title)}</div><h1>${esc(title)}</h1>${text ? `<p>${esc(text)}</p>` : ''}</div></div>`;
 export const loading = () => '<div class="container loading" role="status"><span class="spinner"></span>กำลังโหลดข้อมูล…</div>';
 export const empty = (title, text, link = '#/catalog', label = 'สำรวจโปรแกรม') => `<div class="empty"><span class="symbol">▤</span><h2>${esc(title)}</h2><p>${esc(text)}</p>${link ? `<a class="button secondary" href="${esc(link)}">${esc(label)}</a>` : ''}</div>`;
 export const workflowLabel = value => ({active:'เปิดใช้งาน',suspended:'ระงับ',revoked:'เพิกถอน',expired:'หมดอายุ',requested:'รับคำขอแล้ว',reviewing:'กำลังตรวจสอบ',responded:'ตอบกลับแล้ว',closed:'ปิดคำขอ',open:'รอรับเรื่อง',in_progress:'กำลังดำเนินการ',resolved:'ดำเนินการแล้ว',admin:'ผู้ดูแลโรงเรียน',teacher:'ครู',student:'นักเรียน'}[value]??value);
@@ -51,14 +46,14 @@ export function productCard(module, selected = []) {
   const featured = module === sports;
   const detail = featured ? sports.detail : `#/product/${module.slug}`;
   const price = featured ? `<span class="badge ready">${esc(sports.offer)}</span> <strong>${sports.price}</strong><small>ประเมินตามขอบเขตงาน</small>` : '<strong>ขอราคาเบื้องต้น</strong><small>ประเมินตามขอบเขตงาน</small>';
-  const tech = module.demo ? 'เว็บแอป · เดโม' : 'แดชบอร์ดทดลอง';
+
   return `<article class="product-card${featured?' featured-product':''}" data-market-card="${module.slug}">
     <a class="product-image" href="${detail}" aria-label="รายละเอียด ${esc(module.name)}">${featured?`<img src="${module.image}" width="640" height="360" loading="lazy" alt="หน้าจอเดโม MET Sport">`:dashboardMarkup(module,esc)}<span class="product-ribbon">${featured?'ไฮไลต์ · กีฬาสี':esc(publicLabel(module))}</span><span class="product-concept">ข้อมูลสมมติ</span></a>
     <div class="product-body"><div class="product-category">${esc(categoryName(module.category))}</div><h3><a href="${detail}">${esc(module.name)}</a></h3><p>${esc(module.tagline)}</p>
-      <div class="market-card-meta"><span>${marketIcon('school')} <span>ยังไม่เผยแพร่ยอดโรงเรียน</span></span><span class="market-tech">${tech}</span></div>
+
       <div class="market-price">${price}</div>
       <button class="market-product-cta" type="button" data-market-product="${module.slug}" aria-haspopup="dialog">ดูรายละเอียด / ขอใบเสนอราคา ${marketIcon('arrow')}</button>
-      <div class="card-actions"><a class="button secondary small" href="${demoLink(module)}">ทดลองใช้ตัวจริง (Live Demo)</a>${featured ? `<a href="${sports.detail}">เปิดรายละเอียดใน MET Store →</a>` : `<label class="check-label"><input type="checkbox" data-compare="${module.slug}" ${selected.includes(module.slug)?'checked':''}> เปรียบเทียบ</label>`}</div>
+      <div class="card-actions"><a class="button secondary small" href="${demoLink(module)}">ทดลองเดโม</a>${featured ? `<a href="${sports.detail}">ดูรายละเอียด MET Sport →</a>` : `<label class="check-label"><input type="checkbox" data-compare="${module.slug}" ${selected.includes(module.slug)?'checked':''}> เปรียบเทียบ</label>`}</div>
     </div></article>`;
 }
 export function marketProductDetail(module) {
@@ -73,9 +68,10 @@ export function home() {
   <section class="campus-hero">
     <div class="container campus-grid">
       <div class="campus-copy">
-        <p class="campus-brand"><span aria-hidden="true">◆</span> วรเมธ โซลูชัน · ในเครือ พ.สมนึก 2&amp;3</p>
+        <p class="campus-brand">CHAYLUEKLAB EDUCATION</p>
         <h1>งานโรงเรียนที่ง่ายขึ้น<br><span>ทุกระบบเริ่มที่นี่</span></h1>
-        <p class="campus-lead">สร้างข้อสอบ ทดลองสอบออนไลน์ และออกเกียรติบัตร แล้วเลือกโปรแกรมที่เหมาะกับโรงเรียนจากหน้าเดียว</p>
+        <p class="campus-lead">ทดลองงานกีฬาสี เว็บไซต์โรงเรียน รับสมัคร และเช็กชื่อในที่เดียว พร้อมคำแนะนำสำหรับครูและเอกสารสำหรับฝ่ายจัดซื้อ</p>
+        <div class="hero-actions"><a class="button" href="/demo">ทดลองเดโมระบบโรงเรียน</a><a class="button secondary" href="/systems">ดูระบบสำหรับโรงเรียน</a></div>
         <div class="campus-featured" role="group" aria-label="เดโมสำหรับครู">
           <a class="campus-demo-primary" href="#/demo/exam-studio">ทดลองสร้างข้อสอบ</a>
           <a class="campus-demo-secondary" href="#/demo/smart-certificate">ทดลองทำเกียรติบัตร</a>
@@ -88,7 +84,7 @@ export function home() {
       <figure class="campus-figure">
         <div class="campus-frame">
           <div class="campus-toolbar"><span aria-hidden="true">● ● ●</span><strong>MET School Pro</strong></div>
-          <a href="#/demos" aria-label="ดูเดโมระบบโรงเรียน">
+          <a href="/demo/met-school-pro" aria-label="เปิดเดโม MET School Pro">
             <img src="/assets/school-portal-preview.png" width="1440" height="1677" alt="หน้าเว็บโรงเรียนตัวอย่างในเดโม MET School Pro" fetchpriority="high">
           </a>
         </div>
@@ -96,17 +92,17 @@ export function home() {
       </figure>
     </div>
   </section>
+  <section class="container campus-next" aria-labelledby="school-products-title">
+    <div class="section-head"><div><h2 id="school-products-title">ระบบ MET สำหรับโรงเรียน</h2><p>ภาพหน้าจอเดโม · ข้อมูลสมมติ</p></div><a href="/compare">เปรียบเทียบระบบ</a></div>
+    ${schoolCards()}
+  </section>
   <section class="campus-stats" aria-labelledby="campus-stats-title" data-campus-stats>
     <div class="container campus-stats-layout">
       <h2 id="campus-stats-title">Education 2570 ในตัวเลข</h2>
       <dl>
-        ${[[modules.length,'โปรแกรม Education 2570'],[categories.length,'หมวดงานโรงเรียน'],[modules.filter(m=>m.demo).length + storeDemos.length,'เดโมที่เปิดให้ทดลอง']].map(([value,label])=>`<div><dt>${label}</dt><dd><span class="campus-sr">${value}</span><span aria-hidden="true" data-count-to="${value}">${value}</span></dd></div>`).join('')}
+        ${[[modules.length,'โปรแกรม Education 2570'],[categories.length,'หมวดงานโรงเรียน'],[modules.filter(m=>m.demo).length + schoolProducts.length + 1,'เดโมที่เปิดให้ทดลอง']].map(([value,label])=>`<div><dt>${label}</dt><dd><span class="campus-sr">${value}</span><span aria-hidden="true" data-count-to="${value}">${value}</span></dd></div>`).join('')}
       </dl>
     </div>
-  </section>
-  <section class="container campus-next market-highlight" aria-labelledby="market-highlight-title">
-    <div class="market-section-title"><div><p class="eyebrow">MARKETPLACE · โปรแกรมโรงเรียน</p><h2 id="market-highlight-title">ไฮไลต์สำหรับโรงเรียน</h2><p>เตรียมงานกีฬาสี และเลือกโปรแกรมตามงานที่ครูต้องทำ</p></div><a class="button secondary" href="#/catalog">ดูระบบทั้งหมด ${marketIcon('arrow')}</a></div>
-    ${productCard(sports)}
   </section>
   <section class="container campus-next campus-features" aria-labelledby="campus-features-title">
     <p class="eyebrow">เลือกระบบตามงานของคุณ</p>
@@ -118,16 +114,16 @@ export function home() {
       const module=modules.find(m=>m.slug===slug);
       return `<section class="campus-feature-panel" role="tabpanel" id="campus-panel-${slug}" aria-labelledby="campus-tab-${slug}" tabindex="0" ${i?'hidden':''}>
         <figure>${dashboardMarkup(module,esc)}<figcaption>หน้าจอตัวอย่าง · ข้อมูลสมมติ</figcaption></figure>
-        <div><span class="campus-feature-status">เปิดรับออเดอร์ · พร้อมวางระบบ</span><h3>${label}</h3><p>${description}</p><ul>${module.features.slice(0,3).map(item=>`<li>${esc(item)}</li>`).join('')}</ul><a class="button" href="${store}/products?category=${encodeURIComponent(storeCategory)}">ดูโปรแกรม${label}ใน Store</a></div>
+        <div><span class="campus-feature-status">อยู่ระหว่างพัฒนา · สอบถามขอบเขตได้</span><h3>${label}</h3><p>${description}</p><ul>${module.features.slice(0,3).map(item=>`<li>${esc(item)}</li>`).join('')}</ul><a class="button" href="${store}/products?category=${encodeURIComponent(storeCategory)}">ดูโปรแกรม${label}ใน Store</a></div>
       </section>`;
     }).join('')}
   </section>
   <section class="container campus-next" aria-labelledby="campus-next-title">
     <div class="campus-next-heading"><p class="eyebrow">สำหรับครูและฝ่ายจัดซื้อ</p><h2 id="campus-next-title">จากทดลองใช้ ถึงเตรียมขอราคา</h2></div>
     <ol class="campus-steps">
-      <li><strong>ลองทำงานด้วยข้อมูลสมมติ</strong><p>ดูขั้นตอนสร้างข้อสอบ สอบออนไลน์ และทำเกียรติบัตร</p><a href="#/demos">ดูเดโมทั้งหมด</a></li>
+      <li><strong>ลองทำงานด้วยข้อมูลสมมติ</strong><p>ดูขั้นตอนสร้างข้อสอบ สอบออนไลน์ และทำเกียรติบัตร</p><a href="/demo">ดูเดโมทั้งหมด</a></li>
       <li><strong>เลือกเฉพาะโปรแกรมที่ต้องใช้</strong><p>ค้นตามหมวดหรือเปรียบเทียบก่อนจัดชุดให้โรงเรียน</p><a href="#/catalog">สำรวจแคตตาล็อก</a></li>
-      <li><strong>เตรียมสรุปให้ฝ่ายจัดซื้อ</strong><p>เลือกโปรแกรมและสร้างสรุปคำขอไว้ตรวจทานก่อนส่ง</p><a href="#/quote">เตรียมคำขอใบเสนอราคา</a></li>
+      <li><strong>เตรียมสรุปให้ฝ่ายจัดซื้อ</strong><p>เลือกโปรแกรมและสร้างสรุปคำขอไว้ตรวจทานก่อนส่ง</p><a href="/quote">เตรียมคำขอใบเสนอราคา</a></li>
     </ol>
   </section>
   <section class="container campus-next campus-faq" aria-labelledby="campus-faq-title">
@@ -139,8 +135,10 @@ export function home() {
 }
 export function demos(selected) {
   return head('ทดลองระบบโรงเรียน','เลือกเดโมตามงานที่ต้องการลอง ทุกเดโมใช้ข้อมูลสมมติ') + `<section class="section container">
-    <h2>ระบบโรงเรียนที่เปิดให้ทดลอง</h2>
-    <div class="card-grid campus-demo-grid">${storeDemos.map(([title, product, description, slug]) => `<article class="panel"><h3>${title}</h3><p class="muted">${product} · ${description}</p><span class="badge ready">เปิดรับออเดอร์ · พร้อมวางระบบ</span><div class="stack-actions"><a class="button secondary" href="${store}/demo/${slug}">ทดลอง${title}</a><a class="button secondary" href="${store}/contact?product=${slug}#quotation">ขอใบเสนอราคา</a></div></article>`).join('')}</div>
+    <h2>ระบบ MET</h2>
+    <p class="muted">ภาพหน้าจอเดโม · ข้อมูลสมมติ</p>
+    ${schoolCards()}
+    <p class="school-more"><a href="${store}/demo/met-vote">ทดลอง MET Vote บน Store</a></p>
     <h2>ข้อสอบและเกียรติบัตร</h2>
     <div class="card-grid">${modules.filter(module => module.demo).map(module => productCard(module, selected)).join('')}</div>
   </section>`;
@@ -149,7 +147,7 @@ export function catalog(query, selected) {
   const category = query.get('category') ?? '';
   const starterQuote = new URLSearchParams(starterDemos.map(([slug]) => ['module', slug]));
   return head('แคตตาล็อกซอฟต์แวร์','เลือกโปรแกรมตามหมวดงานและดูสถานะความพร้อม') + `<section class="section">
-    <div class="container catalog-layout"><aside class="filter-sidebar"><h2>หมวดซอฟต์แวร์</h2><button type="button" class="ghost small" data-market-jump="catalog-shortcuts">ไปชุดข้อสอบและเดโม ↓</button><div><a href="#/catalog" class="${!category?'active':''}">ทั้งหมด (${modules.length+1})</a>${categories.map(c=>`<a class="${category===c.slug?'active':''}" href="#/catalog?category=${c.slug}">${esc(c.name)}</a>`).join('')}</div></aside><div class="catalog-results"><div class="toolbar"><input id="search" type="search" aria-label="ค้นหาโปรแกรม" placeholder="ค้นหาโปรแกรมหรือคุณสมบัติ…" value="${esc(query.get('q')??'')}"><select id="status-filter" aria-label="สถานะโปรแกรม"><option value="">ทุกสถานะ</option>${Object.entries({ready:statusLabels.ready, trial:statusLabels.trial, order:"เปิดรับออเดอร์ · พร้อมวางระบบ"}).map(([key,name])=>`<option value="${key}" ${query.get('status')===key?'selected':''}>${name}</option>`).join('')}</select></div><div id="catalog-list">${catalogList({category,status:query.get('status')??'',search:query.get('q')??''},selected)}</div></div></div>
+    <div class="container catalog-layout"><aside class="filter-sidebar"><h2>หมวดซอฟต์แวร์</h2><button type="button" class="ghost small" data-market-jump="catalog-shortcuts">ไปชุดข้อสอบและเดโม ↓</button><div><a href="#/catalog" class="${!category?'active':''}">ทั้งหมด (${modules.length+1})</a>${categories.map(c=>`<a class="${category===c.slug?'active':''}" href="#/catalog?category=${c.slug}">${esc(c.name)}</a>`).join('')}</div></aside><div class="catalog-results"><div class="toolbar"><input id="search" type="search" aria-label="ค้นหาโปรแกรม" placeholder="ค้นหาโปรแกรมหรือคุณสมบัติ…" value="${esc(query.get('q')??'')}"><select id="status-filter" aria-label="สถานะโปรแกรม"><option value="">ทุกสถานะ</option>${Object.entries({ready:statusLabels.ready, trial:statusLabels.trial, order:"อยู่ระหว่างพัฒนา · สอบถามขอบเขตได้"}).map(([key,name])=>`<option value="${key}" ${query.get('status')===key?'selected':''}>${name}</option>`).join('')}</select></div><div id="catalog-list">${catalogList({category,status:query.get('status')??'',search:query.get('q')??''},selected)}</div></div></div>
     <div id="catalog-shortcuts" class="container market-shortcuts" tabindex="-1">
       <section class="panel catalog-starter" aria-labelledby="starter-title">
         <h2 id="starter-title">ชุดข้อสอบและเกียรติบัตร</h2>
@@ -159,7 +157,7 @@ export function catalog(query, selected) {
           ${starterDemos.map(([slug, label]) => `<a class="button secondary" href="#/demo/${slug}">${label}</a>`).join('')}
         </div>
       </section>
-      <p class="catalog-collection">ระบบ MET สำหรับเว็บไซต์โรงเรียน รับสมัคร เช็กชื่อ และกีฬาสี เปิดรับออเดอร์ตามขอบเขตงาน <a class="button secondary small" href="#/demos">ทดลองดูตัวอย่าง</a> <a class="button secondary small" href="${store}/products">เปิดแคตตาล็อก MET</a></p>
+      <p class="catalog-collection">ระบบ MET สำหรับเว็บไซต์โรงเรียน รับสมัคร เช็กชื่อ และกีฬาสี ทดลองและอ่านรายละเอียดได้ใน Education <a class="button secondary small" href="/demo">ทดลองดูตัวอย่าง</a> <a class="button secondary small" href="/systems">เปิดแคตตาล็อก MET</a></p>
       <p class="catalog-collection">สอบถามกระดาษ วัสดุสำนักงาน และอุปกรณ์สำหรับโรงเรียน <a class="button secondary small" href="${schoolSupplies}">ติดต่อร้าน พ.สมนึก 2&amp;3</a></p>
     </div>
   </section>`;
@@ -170,23 +168,24 @@ export function catalogList({category='',status='',search=''}, selected=[]) {
 }
 export function product(module) {
   if(!module) return head('ไม่พบโปรแกรม')+`<section class="section container">${empty('ไม่พบโปรแกรมที่ต้องการ','กลับไปเลือกโปรแกรมในแคตตาล็อก')}</section>`;
-  return head(module.name,categoryName(module.category))+`<section class="section container product-detail"><div class="two-col"><div><div class="eyebrow">${esc(categoryName(module.category))}</div><h2 class="product-title">${esc(module.name)}</h2>${badge(module)}<p style="margin-top:20px">${esc(module.description)}</p><div class="notice">${esc(publicLimitations(module))}</div><div class="detail-section"><h2>คุณสมบัติในตัวอย่าง</h2><ul class="feature-list">${module.features.map(f=>`<li>${esc(f)}</li>`).join('')}</ul></div><div class="detail-section"><h2>ประโยชน์ที่ออกแบบไว้</h2><ul class="feature-list">${module.benefits.map(f=>`<li>${esc(f)}</li>`).join('')}</ul></div><div class="detail-section"><h2>วิธี${module.demo?'ทดลองใช้งาน':'เริ่มต้น'}</h2><ol>${module.steps.map(s=>`<li>${esc(s)}</li>`).join('')}</ol></div></div><aside>${dashboardMarkup(module,esc)}<div class="panel"><h2>ให้เราช่วยประเมินความต้องการ</h2><p class="muted">ราคาจะระบุในใบเสนอราคาที่ได้รับอนุมัติจากเจ้าของเท่านั้น</p><div class="stack-actions"><a class="button" href="#/quote?module=${module.slug}">ขอใบเสนอราคา</a><a class="button secondary" href="${demoLink(module)}">ทดลองใช้ตัวจริง (Live Demo)</a></div><p class="item-meta" style="margin-top:15px">ภาษาไทย · ขอใบเสนอราคาเป็นเงินบาท</p></div></aside></div></section>`;
+  return head(module.name,categoryName(module.category))+`<section class="section container product-detail"><div class="two-col"><div><div class="eyebrow">${esc(categoryName(module.category))}</div><h2 class="product-title">${esc(module.name)}</h2>${badge(module)}<p style="margin-top:20px">${esc(module.description)}</p><div class="notice">${esc(publicLimitations(module))}</div><div class="detail-section"><h2>คุณสมบัติในตัวอย่าง</h2><ul class="feature-list">${module.features.map(f=>`<li>${esc(f)}</li>`).join('')}</ul></div><div class="detail-section"><h2>ประโยชน์ที่ออกแบบไว้</h2><ul class="feature-list">${module.benefits.map(f=>`<li>${esc(f)}</li>`).join('')}</ul></div><div class="detail-section"><h2>วิธี${module.demo?'ทดลองใช้งาน':'เริ่มต้น'}</h2><ol>${module.steps.map(s=>`<li>${esc(s)}</li>`).join('')}</ol></div></div><aside>${dashboardMarkup(module,esc)}<div class="panel"><h2>ให้เราช่วยประเมินความต้องการ</h2><p class="muted">ราคาจะระบุในใบเสนอราคาที่ได้รับอนุมัติจากเจ้าของเท่านั้น</p><div class="stack-actions"><a class="button" href="#/quote?module=${module.slug}">ขอใบเสนอราคา</a><a class="button secondary" href="${demoLink(module)}">ทดลองเดโม</a></div><p class="item-meta" style="margin-top:15px">ภาษาไทย · ขอใบเสนอราคาเป็นเงินบาท</p></div></aside></div></section>`;
 }
 export function comparison(selected) {
   const products=modules.filter(m=>selected.includes(m.slug));
-  return head('เปรียบเทียบโปรแกรม','เลือกได้สูงสุด 3 โปรแกรม เพื่อดูความเหมาะสมกับงานของคุณ')+`<section class="section container">${!products.length?empty('ยังไม่ได้เลือกโปรแกรม','เลือก “เปรียบเทียบ” บนการ์ดโปรแกรมที่สนใจ'): `<div class="compare-wrap"><table class="compare-table"><thead><tr><th scope="col">รายการ</th>${products.map(m=>`<th scope="col">${esc(m.name)}<br><button class="ghost small" data-remove-compare="${m.slug}">นำออก</button></th>`).join('')}</tr></thead><tbody>${[['หมวดงาน',m=>esc(categoryName(m.category))],['สถานะ',badge],['คุณสมบัติ',m=>`<ul>${m.features.map(f=>`<li>${esc(f)}</li>`).join('')}</ul>`],['ข้อจำกัด',m=>esc(publicLimitations(m))],['ราคา',()=>'ขอใบเสนอราคา'],['ทดลองใช้',m=>`<a href="${demoLink(m)}">เปิดหน้าสาธิต →</a>`]].map(([label,fn])=>`<tr><th scope="row">${label}</th>${products.map(m=>`<td>${fn(m)}</td>`).join('')}</tr>`).join('')}</tbody></table></div><div class="hero-actions"><a class="button" href="#/quote">ขอใบเสนอราคา</a><a class="button secondary" href="#/catalog">เลือกโปรแกรมเพิ่ม</a></div>`}</section>`;
+  return head('เปรียบเทียบโปรแกรม','เลือกได้สูงสุด 3 โปรแกรม เพื่อดูความเหมาะสมกับงานของคุณ')+`<section class="section container">${!products.length?empty('ยังไม่ได้เลือกโปรแกรม','เลือก “เปรียบเทียบ” บนการ์ดโปรแกรมที่สนใจ'): `<div class="compare-wrap"><table class="compare-table"><thead><tr><th scope="col">รายการ</th>${products.map(m=>`<th scope="col">${esc(m.name)}<br><button class="ghost small" data-remove-compare="${m.slug}">นำออก</button></th>`).join('')}</tr></thead><tbody>${[['หมวดงาน',m=>esc(categoryName(m.category))],['สถานะ',badge],['คุณสมบัติ',m=>`<ul>${m.features.map(f=>`<li>${esc(f)}</li>`).join('')}</ul>`],['ข้อจำกัด',m=>esc(publicLimitations(m))],['ราคา',()=>'ขอใบเสนอราคา'],['ทดลองใช้',m=>`<a href="${demoLink(m)}">เปิดหน้าสาธิต →</a>`]].map(([label,fn])=>`<tr><th scope="row">${label}</th>${products.map(m=>`<td>${fn(m)}</td>`).join('')}</tr>`).join('')}</tbody></table></div><div class="hero-actions"><a class="button" href="/quote">ขอใบเสนอราคา</a><a class="button secondary" href="#/catalog">เลือกโปรแกรมเพิ่ม</a></div>`}</section>`;
 }
 export function quotePage(query, selected) {
   const requested = query.getAll('module').filter(Boolean);
-  const initial = requested.length ? requested : selected;
+  const initial = requested.length ? requested : [...selected];
+  if (query.get('interest') === sports.slug) initial.push(sports.slug);
   const note = query.get('interest')===sports.slug ? sports.quoteNote : '';
-  return head('ขอใบเสนอราคา','แจ้งความต้องการเพื่อให้ทีมงานประเมิน ไม่มีการคิดราคาขายโดยอัตโนมัติ')+`<section class="section container two-col"><form id="quote-form" class="panel"><h2>โปรแกรมที่โรงเรียนสนใจ</h2><div class="quote-options">${modules.map(m=>`<label><input type="checkbox" name="module" value="${m.slug}" ${initial.includes(m.slug)?'checked':''}> ${esc(m.name)}</label>`).join('')}</div><label class="field">ชื่อโรงเรียน / หน่วยงาน<input name="school_name" maxlength="200" required autocomplete="organization"></label><label class="field">รายละเอียดความต้องการ<textarea name="note" maxlength="2000" placeholder="เช่น จำนวนผู้ใช้งาน งานที่ต้องการปรับปรุง (ไม่ต้องใส่ข้อมูลนักเรียน)">${esc(note)}</textarea></label><div class="stack-actions"><button type="submit">สร้างสรุปคำขอ</button></div><div id="quote-result" role="status"></div></form><aside><div class="panel"><h2>เอกสารจัดซื้อและโดเมน</h2><p class="muted">ดูช่องทางขอใบเสนอราคา ใบส่งของ และเอกสารบริษัท พร้อมแบบฟอร์มจด .ac.th</p><a class="button secondary" href="${store}/school-systems#procurement">ดูเอกสารจัดซื้อและแบบฟอร์ม .ac.th</a></div><div class="panel"><h2>ขั้นตอนถัดไป</h2><ol><li>เลือกโปรแกรมและระบุความต้องการ</li><li>ตรวจสรุปคำขอ หรือพิมพ์เก็บไว้</li><li>ส่งสรุปทาง LINE หรือเข้าสู่ระบบเพื่อบันทึกคำขอ</li></ol><p class="item-meta">คำขอเป็นข้อมูลประกอบการประเมิน ยังไม่ใช่ใบเสนอราคาหรือสัญญาซื้อขาย</p><a href="#/login" class="button secondary">เข้าสู่ระบบลูกค้า</a></div><div class="notice">สถานะโปรแกรมตามแคตตาล็อก ขอบเขตการติดตั้งและวันที่เริ่มใช้ยืนยันในใบเสนอราคา</div></aside></section>`;
+  return head('ขอใบเสนอราคา','แจ้งความต้องการเพื่อให้ทีมงานประเมิน ไม่มีการคิดราคาขายโดยอัตโนมัติ')+`<section class="section container two-col"><form id="quote-form" class="panel"><h2>โปรแกรมที่โรงเรียนสนใจ</h2><div class="quote-options">${[...storeProducts,...modules].map(m=>`<label><input type="checkbox" name="module" value="${m.slug}" ${initial.includes(m.slug)?'checked':''}> ${esc(m.name)}</label>`).join('')}</div><label class="field">ชื่อโรงเรียน / หน่วยงาน<input name="school_name" maxlength="200" required autocomplete="organization"></label><label class="field">รายละเอียดความต้องการ<textarea name="note" maxlength="2000" placeholder="เช่น จำนวนผู้ใช้งาน งานที่ต้องการปรับปรุง (ไม่ต้องใส่ข้อมูลนักเรียน)">${esc(note)}</textarea></label><div class="stack-actions"><button type="submit">สร้างสรุปคำขอ</button></div><div id="quote-result" role="status"></div></form><aside><div class="panel"><h2>เอกสารจัดซื้อและโดเมน</h2><p class="muted">ดูช่องทางขอใบเสนอราคา ใบส่งของ และเอกสารบริษัท พร้อมแบบฟอร์มจด .ac.th</p><a class="button secondary" href="/procurement">ดูเอกสารจัดซื้อและแบบฟอร์ม .ac.th</a></div><div class="panel"><h2>ขั้นตอนถัดไป</h2><ol><li>เลือกโปรแกรมและระบุความต้องการ</li><li>ตรวจสรุปคำขอ หรือพิมพ์เก็บไว้</li><li>ส่งสรุปทาง LINE หรือเข้าสู่ระบบเพื่อบันทึกคำขอ</li></ol><p class="item-meta">คำขอเป็นข้อมูลประกอบการประเมิน ยังไม่ใช่ใบเสนอราคาหรือสัญญาซื้อขาย</p><a href="#/login" class="button secondary">เข้าสู่ระบบลูกค้า</a></div><div class="notice">สถานะโปรแกรมตามแคตตาล็อก ขอบเขตการติดตั้งและวันที่เริ่มใช้ยืนยันในใบเสนอราคา</div></aside></section>`;
 }
 export function login(config) {
   return head('เข้าสู่ระบบ','บัญชีสำหรับลูกค้า โรงเรียน และผู้ดูแลแพลตฟอร์ม')+`<div class="container narrow"><form id="login-form" class="panel"><h2>ยินดีต้อนรับกลับ</h2><p class="muted">ใช้บัญชีที่ผู้ดูแลจัดเตรียมให้โรงเรียนของคุณ</p>${!config.authConfigured?'<div class="notice">ระบบบัญชียังไม่เชื่อมต่อ คุณสามารถทดลองโปรแกรมผ่านหน้าสาธิตได้</div>':`<label class="field">อีเมล<input name="email" type="email" required autocomplete="username" maxlength="254"></label><label class="field">รหัสผ่าน<input name="password" type="password" required autocomplete="current-password" maxlength="256"></label><button type="submit">เข้าสู่ระบบ →</button>`}<div id="form-status" role="status"></div><a class="ghost" href="#/demo/exam-studio">ไปหน้าทดลองใช้งาน</a></form></div>`;
 }
 export function workspaceShell(content, user) {
- return head('พื้นที่ทำงานโรงเรียน','โปรแกรมและข้อมูลเฉพาะโรงเรียนที่คุณได้รับสิทธิ์')+`<div class="container workspace-layout"><aside class="workspace-nav"><h2>School Workspace</h2><a href="#/workspace">▥ ภาพรวมโรงเรียน</a><a href="#/account">♙ บัญชีลูกค้า / แจ้งปัญหา</a><a href="#/quote">▤ ขอใบเสนอราคา</a><a href="#/reports">▧ รายงาน</a><a href="#/admin">⚙ ผู้ดูแลแพลตฟอร์ม</a><a href="#/manual">? คู่มือการใช้งาน</a>${user?'<button data-logout>ออกจากระบบ</button>':''}</aside><div>${content}</div></div>`;
+ return head('พื้นที่ทำงานโรงเรียน','โปรแกรมและข้อมูลเฉพาะโรงเรียนที่คุณได้รับสิทธิ์')+`<div class="container workspace-layout"><aside class="workspace-nav"><h2>School Workspace</h2><a href="#/workspace">▥ ภาพรวมโรงเรียน</a><a href="#/account">♙ บัญชีลูกค้า / แจ้งปัญหา</a><a href="/quote">▤ ขอใบเสนอราคา</a><a href="#/reports">▧ รายงาน</a><a href="#/admin">⚙ ผู้ดูแลแพลตฟอร์ม</a><a href="#/manual">? คู่มือการใช้งาน</a>${user?'<button data-logout>ออกจากระบบ</button>':''}</aside><div>${content}</div></div>`;
 }
 export function schoolSelector(user, selected) {
  return `<label class="field">เลือกโรงเรียนที่ได้รับสิทธิ์<select id="school-select">${user.members.map((m,i)=>`<option value="${esc(m.school_id)}" ${m.school_id===selected?'selected':''}>${esc(m.schools?.name??`โรงเรียน ${i+1} · ${m.school_id.slice(0,8)}`)} · ${esc(workflowLabel(m.role))}</option>`).join('')}</select></label>`;
