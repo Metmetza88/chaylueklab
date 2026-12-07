@@ -19,11 +19,16 @@ createServer(async(req,res)=>{
   res.json=data=>{res.setHeader('Content-Type','application/json');res.end(JSON.stringify(data));return res;};
   await handler(req,res);return;
  }
- const path=resolve(root,'.'+decodeURIComponent(url.pathname==='/'?'/index.html':url.pathname));
+ let pathname;
+ try { pathname=decodeURIComponent(url.pathname); }
+ catch {res.writeHead(400).end();return;}
+ const route=pathname.replace(/\/$/,'');
+ const rendered=!extname(route);
+ const path=resolve(root,'.'+(rendered?(route||'')+'/index.html':pathname));
  if(!path.startsWith(root+sep)){res.writeHead(403).end();return;}
  try{
   const content=await readFile(path);
-  const type={'.html':'text/html; charset=utf-8','.mjs':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.svg':'image/svg+xml','.webp':'image/webp','.woff2':'font/woff2','.txt':'text/plain; charset=utf-8'}[extname(path)];
+  const type={'.html':'text/html; charset=utf-8','.mjs':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.svg':'image/svg+xml','.webp':'image/webp','.png':'image/png','.vcf':'text/vcard; charset=utf-8','.pdf':'application/pdf','.docx':'application/vnd.openxmlformats-officedocument.wordprocessingml.document','.woff2':'font/woff2','.txt':'text/plain; charset=utf-8'}[extname(path)];
   res.setHeader('Content-Type',type??'application/octet-stream');res.end(content);
  }catch{res.writeHead(404).end('Not found');}
 }).listen(Number(process.env.PORT??4170),'127.0.0.1',()=>console.log('Education local preview listening on http://127.0.0.1:'+(process.env.PORT??4170)));

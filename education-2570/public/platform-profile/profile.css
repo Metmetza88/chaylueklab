@@ -1,0 +1,90 @@
+.profile-intro {
+  align-items: center;
+}
+
+.profile-portrait {
+  display: block;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  width: 100%;
+  height: auto;
+}
+
+.profile-contacts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: .5rem 1rem;
+  margin-block: 1.5rem;
+}
+
+.profile-contacts dt {
+  font-weight: 600;
+}
+
+.profile-contacts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.profile-share-grid,
+.profile-certificates {
+  display: grid;
+  gap: 1rem;
+  padding-top: 0;
+}
+
+.profile-share-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.profile-share-grid .panel {
+  margin-bottom: 0;
+}
+
+.profile-status {
+  margin: .5rem 0 0;
+  color: var(--muted);
+  font-size: .9rem;
+}
+
+.profile-certificates {
+  grid-template-columns: repeat(auto-fit, minmax(min(230px, 100%), 1fr));
+  margin-top: 1rem;
+}
+
+.profile-certificates img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 8px;
+  margin-bottom: 1rem;
+}
+
+.profile-certificates h2 {
+  font-size: 1.1rem;
+}
+
+.profile-qr-panel {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.profile-qr-panel img {
+  width: clamp(80px, 23vw, 120px);
+  height: auto;
+  flex-shrink: 0;
+}
+
+.profile-link-list {
+  padding-inline-start: 1.25rem;
+}
+
+.profile-channel-links {
+  gap: .5rem 1rem;
+}
+
+@media (max-width: 760px) {
+  .profile-share-grid { grid-template-columns: 1fr; }
+}

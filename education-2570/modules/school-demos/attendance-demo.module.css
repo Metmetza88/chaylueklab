@@ -1,0 +1,187 @@
+.demo {
+  --attendance-line: var(--line);
+  --attendance-text: var(--muted);
+}
+.panelHead {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.panelHead p,
+.aside p {
+  color: var(--attendance-text);
+}
+.filters,
+.stats {
+  display: grid;
+  gap: 12px;
+  margin-block: 20px;
+}
+.filters {
+  grid-template-columns: minmax(0, 1.35fr) repeat(2, minmax(0, 1fr));
+}
+.filters label {
+  display: grid;
+  min-width: 0;
+  gap: 6px;
+  font-size: 0.9rem;
+}
+.demo select,
+.demo input {
+  color: var(--ink);
+  background: white;
+  border: 1px solid var(--attendance-line);
+  min-height: 44px;
+  min-width: 0;
+  border-radius: 9px;
+  padding: 7px 10px;
+}
+.stats {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+.stats div,
+.panel {
+  background: white;
+  border: 1px solid var(--attendance-line);
+  border-radius: 14px;
+}
+.stats div {
+  padding: 12px 17px;
+}
+.stats dt {
+  color: var(--attendance-text);
+}
+.stats dd {
+  margin: 0;
+  font-size: 1.65rem;
+  font-weight: 700;
+}
+.stats small {
+  font-size: 0.9rem;
+  color: var(--attendance-text);
+}
+.workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
+  gap: 14px;
+  margin-block: 14px 22px;
+  align-items: start;
+}
+.panel {
+  padding: 16px;
+}
+.panel h2 {
+  font-size: 1.08rem;
+}
+.panel p {
+  margin-block: 4px;
+}
+.side {
+  display: grid;
+  gap: 14px;
+}
+.panel ul {
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.roster li,
+.aside li {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  align-items: center;
+  border-top: 1px solid var(--attendance-line);
+  padding: 9px 0;
+}
+.roster select {
+  width: min(11.5rem, 48%);
+  flex: 0 0 auto;
+}
+.student {
+  display: inline-flex;
+  gap: 11px;
+  align-items: center;
+}
+.student > span {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  aspect-ratio: 1;
+  border-radius: 9px;
+  background: var(--sky);
+  color: var(--navy);
+  font-size: 0.85rem;
+}
+.aside h2 {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  margin-bottom: 8px;
+}
+.aside li span {
+  color: var(--attendance-text);
+}
+.aside button {
+  width: 100%;
+  text-align: left;
+  background: var(--sky);
+  border: 1px solid transparent;
+  color: var(--ink);
+  padding: 8px;
+  border-radius: 9px;
+}
+.aside button[aria-pressed="true"] {
+  border-color: var(--blue);
+}
+.aside time {
+  color: #146246;
+  margin-inline-end: 0.75rem;
+}
+.panel .feedback {
+  min-height: 1.65em;
+  color: #146246;
+}
+.demo .present {
+  color: #146246;
+}
+.demo .late {
+  color: #845000;
+}
+.demo .excused {
+  color: #2b4d9b;
+}
+.demo .absent {
+  color: #a3192c;
+}
+@media (max-width: 760px) {
+  .workspace {
+    grid-template-columns: 1fr;
+  }
+  .filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .filters label:first-child {
+    grid-column: 1/-1;
+  }
+}
+@media (max-width: 480px) {
+  .stats {
+    gap: 5px;
+  }
+  .stats div {
+    padding: 8px 6px;
+  }
+  .stats dt,
+  .stats small {
+    font-size: 0.75rem;
+  }
+  .stats dd {
+    font-size: 1.15rem;
+  }
+  .panel {
+    padding: 12px;
+  }
+}

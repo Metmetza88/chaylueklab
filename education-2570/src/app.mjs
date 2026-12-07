@@ -1,16 +1,26 @@
 import { modules } from './catalog.mjs';
+import { getSchoolProduct } from './school-products.mjs';
+import * as school from './school-pages.mjs';
+import { schoolProcurement } from './school-procurement.mjs';
+import { platformHome, platformService, platformServices, services } from './unified-home.mjs';
+import { unifiedStore, unifiedStoreProduct, unifiedStoreBudget, storeProductSlugs, storeProducts, getStoreProduct } from './unified-store.mjs';
+import { showcasePage, cardPage, bindProfileActions } from './unified-profile.mjs';
 import { lineMessage } from './marketplace.mjs';
 import * as view from './views.mjs';
 import { isMarketplaceSearching, syncMarketplace } from './marketplace-ui.mjs';
 import { demoPage,generateQuestions,questionList,scoreAnswers,updateCertificate,quoteDraft } from '../modules/demos.mjs';
 import { api,downloadCsv } from './api-client.mjs';
 const main=document.getElementById('main');
+bindProfileActions(main);
+const schoolNavigation=document.querySelector('.school-subnav');
+const schoolNavPaths=new Set(['/education','/systems','/demo','/demos','/compare','/guide','/quote','/procurement','/catalog','/workspace','/login','/account','/manual','/help']);
+
 let compare=[];
 try { compare=JSON.parse(localStorage.getItem('edu_compare')??'[]').filter(s=>modules.some(m=>m.slug===s)).slice(0,3); } catch { compare=[]; }
 let user=null, schoolId='', draft=null, routeVersion=0, reportRows=[];
 const draftLineText = draft => ['ขอใบเสนอราคา Education 2570', `หน่วยงาน: ${draft.schoolName}`, `โปรแกรม: ${draft.products.map(product=>product.name).join(', ')}`, draft.note].filter(Boolean).join('\n');
 let config={authConfigured:false,platformEnabled:false};
-let toastTimer;
+let toastTimer, unmountSchoolDemo;
 /** แสดงข้อความสถานะที่อ่านได้ด้วย Screen Reader */
 function toast(message) {
  const target=document.getElementById('toast');target.textContent=message;target.hidden=false;
@@ -21,8 +31,9 @@ function setCompare() {
  document.getElementById('compare-count').textContent=compare.length;
 }
 function routeInfo() {
- const [path,search='']=(location.hash.slice(1)||'/').split('?');
- return {path,query:new URLSearchParams(search)};
+ const hash=location.hash.startsWith('#/')?location.hash.slice(1):'';
+ const [path,search='']=(hash||location.pathname+location.search).split('?');
+ return {path:path.replace(/\/$/,'')||'/',query:new URLSearchParams(search)};
 }
 /** อ่านบัญชีจากเซิร์ฟเวอร์ทุกครั้ง ไม่เชื่อสิทธิ์ที่อยู่ใน localStorage */
 async function loadUser() {
@@ -78,6 +89,8 @@ main.addEventListener('keydown',event=>{
 /** Router แยกหน้าร้านสาธารณะจาก Workspace ที่ต้องยืนยันตัวตน */
 async function renderRoute() {
  const version=++routeVersion;
+ unmountSchoolDemo?.();
+ unmountSchoolDemo=undefined;
  statsObserver?.disconnect();
  const {path,query}=routeInfo();
  const isCurrent=()=>version===routeVersion;
@@ -85,15 +98,33 @@ async function renderRoute() {
  document.querySelector('.mobile-menu').setAttribute('aria-expanded','false');
  try {
   let html;
-  if(path==='/') html=view.home();
+  if(path==='/'&&!location.hash.startsWith('#/')) html=platformHome();
+  else if(path==='/'||path==='/education') html=view.home();
+  else if(path==='/showcase') html=showcasePage();
+  else if(path==='/card') html=cardPage();
+  else if(path==='/services') html=platformServices();
+  else if(path==='/store') html=unifiedStore(query);
+  else if(path==='/store/budget') html=unifiedStoreBudget();
+  else if(path.startsWith('/store/')&&storeProductSlugs.includes(path.split('/')[2])) html=unifiedStoreProduct(path.split('/')[2]);
+  else if(services.some(service=>'/'+service.slug===path)) html=platformService(services.find(service=>'/'+service.slug===path));
+  else if(path==='/systems') html=school.schoolOverview();
+  else if(path.startsWith('/systems/')&&getSchoolProduct(path.split('/')[2])) html=school.schoolDetails(getSchoolProduct(path.split('/')[2]));
+  else if(path==='/procurement') html=schoolProcurement();
+  else if(path==='/contact') html=school.schoolContact(query);
+  else if(path==='/guide') html=school.schoolGuide();
+  else if(path==='/compare'&&!location.hash.startsWith('#/')) html=school.schoolCompare();
   else if(path==='/catalog') html=view.catalog(query,compare);
-  else if(path.startsWith('/product/')) html=view.product(modules.find(m=>m.slug===path.split('/')[2]));
+  else if(path.startsWith('/product/')) {
+   const slug=path.split('/')[2], product=getSchoolProduct(slug);
+   html=product?school.schoolDetails(product):view.product(modules.find(m=>m.slug===slug));
+  }
   else if(path==='/compare') html=view.comparison(compare);
   else if(path==='/quote') html=view.quotePage(query,compare);
-  else if(path==='/demos') html=view.demos(compare);
+  else if(path==='/demos'||path==='/demo') html=view.demos(compare);
   else if(path.startsWith('/demo/')) {
    const slug=path.split('/')[2], module=modules.find(item=>item.slug===slug);
-   html=module&&!module.demo?view.dashboardDemo(module):demoPage(slug);
+   const product=getSchoolProduct(slug);
+   html=product?school.schoolDemo(product):module&&!module.demo?view.dashboardDemo(module):demoPage(slug);
   }
   else if(path==='/help') html=view.help();
   else if(path==='/manual') html=view.manual();
@@ -118,10 +149,21 @@ async function renderRoute() {
   } else html=view.head('ไม่พบหน้า')+`<section class="section container">${view.empty('ไม่พบหน้าที่ร้องขอ','กลับไปสำรวจโปรแกรมที่มีในแพลตฟอร์ม')}</section>`;
   if(!isCurrent())return;
   main.innerHTML=html;
-  if(path==='/')animateHomeStats();
-  document.title=`${main.querySelector('h1')?.textContent??'Education 2570'} | Education 2570 — พ.สมนึก 2&3`;
+  const education=schoolNavPaths.has(path)||/^\/(?:demo|systems|product)\//.test(path)||location.hash==='#/';
+  schoolNavigation.hidden=!education;
+  if(path==='/'||path==='/education')animateHomeStats();
+  document.title=`${main.querySelector('h1')?.textContent??'Education 2570'} | CHAYLUEKLAB`;
   setCompare();
   syncMarketplace(path);
+  const demoRoot=main.querySelector('[data-school-demo]');
+  if(demoRoot) {
+   try {
+    const {mountSchoolDemo}=await import('/assets/school-demos.mjs');
+    if(isCurrent()) unmountSchoolDemo=mountSchoolDemo(demoRoot,demoRoot.dataset.schoolDemo);
+   } catch {
+    if(isCurrent()) demoRoot.innerHTML='<p role="alert">เปิดเดโมไม่สำเร็จ</p><button type="button" data-retry>ลองอีกครั้ง</button>';
+   }
+  }
   // การ์ดหน้าหลักใช้ข้อมูลการเลือกปัจจุบันหลัง render
   document.querySelectorAll('[data-compare]').forEach(input=>{input.checked=compare.includes(input.dataset.compare);});
  } catch(error) {if(isCurrent())main.innerHTML=renderError(error);}
@@ -136,7 +178,9 @@ async function submitTask(form,task) {
  } finally {if(button.isConnected){button.disabled=false;button.textContent=label;}}
 }
 main.addEventListener('submit',async event=>{
- const form=event.target;event.preventDefault();
+ const form=event.target;
+ if(form.closest('[data-school-demo]')||form.hasAttribute('data-platform-get'))return;
+ event.preventDefault();
  if(form.id==='exam-form') {generateQuestions(new FormData(form).get('count'));document.getElementById('questions').innerHTML=questionList();toast('สร้างข้อสอบแล้ว');}
  if(form.id==='quiz-form') {
   const fields=new FormData(form),answers=Array.from(form.querySelectorAll('input')).map(input=>fields.get(input.name));
@@ -150,8 +194,12 @@ main.addEventListener('submit',async event=>{
   const fields=new FormData(form),slugs=fields.getAll('module');
   const result=document.getElementById('quote-result');
   if(!slugs.length){result.textContent='กรุณาเลือกอย่างน้อย 1 โปรแกรม';return;}
-  draft={schoolName:fields.get('school_name').trim(),note:fields.get('note').trim(),products:modules.filter(m=>slugs.includes(m.slug))};
-  result.innerHTML=quoteDraft(draft)+`<div class="no-print"><p>เปิด LINE พร้อมสรุป แล้วกดส่งให้ทีมงาน กรุณางดแนบข้อมูลนักเรียน</p><div class="stack-actions"><button type="button" class="secondary" data-copy-draft>คัดลอกสรุป</button><a class="button" href="${view.esc(lineMessage(draftLineText(draft)))}" data-line-draft target="_blank" rel="noopener noreferrer">เปิด LINE พร้อมคำขอ @125cbuuu</a><button type="button" class="secondary" data-print-draft>พิมพ์สรุปคำขอ</button><button type="button" class="secondary" data-send-quote>เข้าสู่ระบบ / ส่งคำขอ</button></div><div id="send-status" role="status"></div></div>`;
+  draft={schoolName:fields.get('school_name').trim(),note:fields.get('note').trim(),products:[...storeProducts,...modules].filter(m=>slugs.includes(m.slug))};
+  const hasMetProduct=draft.products.some(product=>getStoreProduct(product.slug));
+  const accountActions=hasMetProduct
+   ? '<p class="item-meta">ใช้ LINE OA ร้านค้าสำหรับคำขอที่มีระบบ MET</p>'
+   : '<button type="button" class="secondary" data-send-quote>เข้าสู่ระบบ / ส่งคำขอ</button>';
+  result.innerHTML=quoteDraft(draft)+`<div class="no-print"><p>เปิด LINE พร้อมสรุป แล้วกดส่งให้ทีมงาน กรุณางดแนบข้อมูลนักเรียน</p><div class="stack-actions"><button type="button" class="secondary" data-copy-draft>คัดลอกสรุป</button><a class="button" href="${view.esc(lineMessage(draftLineText(draft)))}" data-line-draft target="_blank" rel="noopener noreferrer">เปิด LINE พร้อมคำขอ @125cbuuu</a><button type="button" class="secondary" data-print-draft>พิมพ์สรุปคำขอ</button></div>${accountActions}<div id="send-status" role="status"></div></div>`;
  }
  if(form.id==='profile-form') await submitTask(form,async()=>{
   await api('customer-profile',{body:{school_id:schoolId,contact_name:new FormData(form).get('contact_name')}});toast('บันทึกข้อมูลผู้ติดต่อแล้ว');
@@ -212,6 +260,7 @@ main.addEventListener('click',async event=>{
  if(target.hasAttribute('data-send-quote')) {
   target.disabled=true;
   try {
+   if(!draft || draft.products.some(product=>getStoreProduct(product.slug)))return;
    await loadUser();
    const output=document.getElementById('send-status');
    if(!user.platformEnabled)throw new Error('การส่งคำขอยังไม่เปิดใช้งาน สรุปนี้ยังไม่ได้ส่งเข้าสู่ระบบ');
@@ -220,7 +269,7 @@ main.addEventListener('click',async event=>{
   }catch(error){document.getElementById('send-status').innerHTML=`<p class="notice error">${view.esc(error.message)}</p>${error.status===401?'<a class="button" href="#/login">เข้าสู่ระบบ</a>':''}`;}
   finally{target.disabled=false;}
  }
- if(target.hasAttribute('data-confirm-quote')&&draft){
+ if(target.hasAttribute('data-confirm-quote')&&draft&&!draft.products.some(product=>getStoreProduct(product.slug))){
   target.disabled=true;
   try {
    const rows=await api('quotation',{body:{school_id:schoolId,modules:draft.products.map(m=>m.slug),note:draft.note}});
@@ -241,7 +290,12 @@ document.querySelector('.mobile-menu').addEventListener('click',event=>{
  button.setAttribute('aria-expanded',String(open));document.getElementById('navigation').classList.toggle('open',open);
 });
 window.addEventListener('afterprint',()=>{document.body.classList.remove('printing');document.querySelectorAll('.print-target').forEach(el=>el.classList.remove('print-target'));});
-window.addEventListener('hashchange',()=>{void renderRoute();if(!isMarketplaceSearching())main.focus({preventScroll:true});window.scrollTo(0,0);});
+window.addEventListener('hashchange',event=>{
+ if(!location.hash.startsWith('#/')&&!new URL(event.oldURL).hash.startsWith('#/'))return;
+ void renderRoute();
+ if(!isMarketplaceSearching())main.focus({preventScroll:true});
+ window.scrollTo(0,0);
+});
 setCompare();void renderRoute();
 
 main.addEventListener('change',event=>{

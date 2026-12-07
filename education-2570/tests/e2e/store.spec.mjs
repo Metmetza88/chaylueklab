@@ -3,7 +3,7 @@ const SCHOOL='10000000-0000-4000-8000-000000000001';
 const USER='20000000-0000-4000-8000-000000000001';
 test('homepage, illustrations and mobile layout',async({page},info)=>{
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
- await page.goto('/');
+ await page.goto('/education');
  await expect(page.getByRole('heading',{level:1})).toContainText('งานโรงเรียนที่ง่ายขึ้น');
  await expect(page.getByRole('navigation',{name:'เลือกงานที่ต้องการ'}).getByRole('link')).toHaveCount(4);
  await page.evaluate(()=>document.fonts.ready);
@@ -17,23 +17,27 @@ test('homepage, illustrations and mobile layout',async({page},info)=>{
 });
 test('the shared homepage goes to catalog, demos, procurement and the school workspace',async({page})=>{
  const entry=page.getByRole('navigation',{name:'เลือกงานที่ต้องการ'});
- await page.goto('/');
+ await page.goto('/education');
  await entry.getByRole('link',{name:/^ดูโปรแกรม/}).click();
- await expect(page.getByRole('link',{name:'เปิดแคตตาล็อก MET'})).toHaveAttribute('href','https://store.chaylueklab.com/products');
- await page.getByRole('link',{name:'หน้าหลัก',exact:true}).click();
+ await expect(page.getByRole('heading',{level:1})).toHaveText('ระบบสำหรับโรงเรียน');
+ await expect(page.getByRole('main').locator('.school-card')).toHaveCount(4);
+ await page.goBack();
  await entry.getByRole('link',{name:/^ทดลองระบบ/}).click();
  await expect(page.getByRole('heading',{level:1})).toHaveText('ทดลองระบบโรงเรียน');
- await expect(page.getByRole('link',{name:'ทดลองเช็กชื่อ'})).toHaveAttribute('href','https://store.chaylueklab.com/demo/met-attendance');
- await expect(page.locator('.product-card')).toHaveCount(3);
- await page.getByRole('link',{name:'หน้าหลัก',exact:true}).click();
+ await expect(page.getByRole('link',{name:'ทดลองเดโม MET Attendance'})).toHaveAttribute('href','/demo/met-attendance');
+ await expect(page.locator('.product-card')).toHaveCount(7);
+ await page.goBack();
  await entry.getByRole('link',{name:/^ราคาและเอกสารจัดซื้อ/}).click();
- await expect(page.getByRole('link',{name:'ดูเอกสารจัดซื้อและแบบฟอร์ม .ac.th'})).toHaveAttribute('href','https://store.chaylueklab.com/school-systems#procurement');
- await page.getByRole('link',{name:'หน้าหลัก',exact:true}).click();
+ await expect(page.getByRole('heading',{level:1})).toHaveText('ขอใบเสนอราคา');
+ await page.getByRole('link',{name:'ดูเอกสารจัดซื้อและแบบฟอร์ม .ac.th'}).click();
+ await expect(page.getByRole('heading',{level:1})).toHaveText('เอกสารจัดซื้อ');
+ await page.goBack();
+ await page.goBack();
  await entry.getByRole('link',{name:/^เข้าพื้นที่โรงเรียน/}).click();
  await expect(page.getByRole('heading',{level:1})).toHaveText('พื้นที่ทำงานโรงเรียน');
 });
 test('home highlights the two synthetic teacher demos without sign-in',async({page})=>{
- await page.goto('/');
+ await page.goto('/education');
  const featured=page.getByRole('group',{name:'เดโมสำหรับครู'});
  await expect(featured).toBeVisible();
  await expect(page.getByText('เดโมใช้ข้อมูลสมมติ · ยังไม่ต้องเข้าสู่ระบบ')).toBeVisible();
@@ -49,7 +53,7 @@ test('home highlights the two synthetic teacher demos without sign-in',async({pa
 test('catalog counters begin when scrolled into view, with a reduced-motion fallback',async({page})=>{
  await page.setViewportSize({width:390,height:480});
  await page.emulateMedia({reducedMotion:'no-preference'});
- await page.goto('/');
+ await page.goto('/education');
  const stats=page.getByRole('region',{name:'Education 2570 ในตัวเลข'});
  await expect(stats).toHaveAttribute('data-counter-state','waiting');
  await stats.scrollIntoViewIfNeeded();
@@ -62,7 +66,7 @@ test('catalog counters begin when scrolled into view, with a reduced-motion fall
  expect(await stats.getAttribute('data-counter-state')).toBeNull();
 });
 test('home tabs swap the sample screen in place and FAQ answers toggle',async({page})=>{
- await page.goto('/');
+ await page.goto('/education');
  const tabs=page.getByRole('tablist',{name:'หมวดฟีเจอร์'});
  const previousUrl=page.url();
  const finance=tabs.getByRole('tab',{name:'งานการเงิน'});
@@ -116,7 +120,7 @@ test('product details contain features, limitations and quotation without invent
  await page.goto('/#/product/procurement');
  await expect(page.getByRole('heading',{level:1,name:'งานจัดซื้อจัดจ้าง'})).toBeVisible();
  await expect(page.getByText(/ไม่ได้เชื่อมต่อ e-GP/)).toBeVisible();
- await expect(page.getByRole('link',{name:'ทดลองใช้ตัวจริง (Live Demo)',exact:true})).toHaveAttribute('href','#/demo/procurement');
+ await expect(page.getByRole('main').getByRole('link',{name:'ทดลองเดโม',exact:true})).toHaveAttribute('href','#/demo/procurement');
  await expect(page.locator('main')).not.toContainText(/\d[,.]?\d* บาท/);
 });
 test('comparison limits three selections and persists selection',async({page})=>{
@@ -157,7 +161,12 @@ test('help, manual and mobile menu links navigate',async({page},info)=>{
  await page.goto('/#/help');await page.getByText('เชื่อม AI หรือ e-GP แล้วหรือยัง?',{exact:true}).click();await expect(page.getByText(/ไม่มีการอ้างการรับรอง/)).toBeVisible();
  await page.goto('/#/manual');await expect(page.getByRole('heading',{name:'1. สำรวจโปรแกรม'})).toBeVisible();
  if(info.project.name==='iPhone WebKit'){
-  await page.getByRole('button',{name:'เปิดเมนู'}).click();const mainNav=page.getByRole('navigation',{name:'เมนูหลัก'});await expect(mainNav).toBeVisible();await mainNav.getByRole('link',{name:'โปรแกรมทั้งหมด',exact:true}).click();await expect(page.getByRole('heading',{level:1})).toHaveText('แคตตาล็อกซอฟต์แวร์');
+  await page.goto('/education');
+  await page.getByRole('button',{name:'เปิดเมนู'}).click();
+  const schoolNav=page.getByRole('navigation',{name:'เมนู Education'});
+  await expect(schoolNav).toBeVisible();
+  await schoolNav.getByRole('link',{name:'ระบบสำหรับโรงเรียน',exact:true}).click();
+  await expect(page.getByRole('heading',{level:1})).toHaveText('ระบบสำหรับโรงเรียน');
  }
 });
 /** ใช้ mock เฉพาะทดสอบ UI flow; ไม่ใช่หลักฐานเชื่อม Supabase จริง */
@@ -205,14 +214,15 @@ test('mocked platform admin issues license only after approval checkbox',async({
  expect(received.find(r=>r.action==='provision').body).toEqual({school_id:SCHOOL,module_slug:'smart-exam',expires_on:'2027-12-01'});
 });
 test('marketplace search filters real cards and the sports card stays first in matching results',async({page})=>{
- await page.goto('/');
- const featured=page.getByRole('region',{name:'ไฮไลต์สำหรับโรงเรียน'});
- await expect(featured.locator('[data-market-card]').first()).toHaveAttribute('data-market-card','met-sport');
+ await page.goto('/education');
+ const featured=page.getByRole('region',{name:'ระบบ MET สำหรับโรงเรียน'});
+ await expect(featured.locator('[data-school-product]').first()).toHaveAttribute('data-school-product','met-sport');
  await page.getByRole('button',{name:'ค้นหาโปรแกรมจากแถบด้านบน'}).click();
- const input=page.getByRole('searchbox',{name:'พิมพ์ชื่อโปรแกรมหรือคุณสมบัติ'});
- await input.fill('กีฬาสี');
+ const headerSearch=page.getByRole('searchbox',{name:'พิมพ์ชื่อโปรแกรมหรือคุณสมบัติ'});
+ await headerSearch.fill('กีฬาสี');
  await expect(page.getByRole('heading',{level:1})).toHaveText('แคตตาล็อกซอฟต์แวร์');
- await expect(input).toBeFocused();
+ const input=page.getByRole('searchbox',{name:'ค้นหาโปรแกรม',exact:true});
+ await expect(input).toHaveValue('กีฬาสี');
  await expect(page.locator('#catalog-list .product-card')).toHaveCount(1);
  await expect(page.locator('#catalog-list .product-card').first()).toHaveAttribute('data-market-card','met-sport');
  await input.fill('');
@@ -221,27 +231,24 @@ test('marketplace search filters real cards and the sports card stays first in m
  await input.fill('QR Code');
  await expect(page.locator('#catalog-list .product-card')).toHaveCount(2);
  await expect(page.locator('#catalog-list .featured-product')).toHaveCount(0);
- await input.press('Escape');
- await expect(input).toBeHidden();
 });
 test('marketplace details link to procurement and prefill the existing sports quotation draft',async({page})=>{
  await page.goto('/#/catalog');
  const sport=page.locator('.product-card').first();
  await expect(sport).toContainText('ขอใบเสนอราคา');
- await expect(sport).toContainText('เปิดรับออเดอร์');
+ await expect(sport).toContainText('อยู่ระหว่างพัฒนา');
  await expect(sport.getByRole('img')).toHaveAttribute('src','/assets/met-sport-demo.webp');
  const cta=sport.getByRole('button',{name:'ดูรายละเอียด / ขอใบเสนอราคา'});
  await cta.click();
  const dialog=page.getByRole('dialog');
- await expect(dialog).toHaveAccessibleName('ระบบบริหารจัดการแข่งขันกีฬาสีภายในโรงเรียน');
- await expect(dialog.getByRole('link',{name:'ดูเอกสารจัดซื้อและแบบฟอร์ม'})).toHaveAttribute('href','https://store.chaylueklab.com/school-systems#procurement-samples');
+ await expect(dialog).toHaveAccessibleName('MET Sport');
+ await expect(dialog.getByRole('link',{name:'ดูเอกสารจัดซื้อและแบบฟอร์ม'})).toHaveAttribute('href','/procurement');
  await dialog.getByRole('button',{name:'ปิดรายละเอียด'}).click();await expect(dialog).toBeHidden();
  await expect(cta).toBeFocused();
  await cta.click();
  await dialog.getByRole('link',{name:'เตรียมคำขอใบเสนอราคา'}).click();
  await expect(dialog).toBeHidden();
- await expect(page.locator('#quote-form input[value="activities"]')).toBeChecked();
- await expect(page.getByLabel('รายละเอียดความต้องการ')).toHaveValue(/MET Sport/);
+ await expect(page.locator('#quote-form input[value="met-sport"]')).toBeChecked();
  await page.getByLabel('ชื่อโรงเรียน / หน่วยงาน').fill('โรงเรียนทดสอบ');
  await page.getByRole('button',{name:'สร้างสรุปคำขอ'}).click();
  await expect(page.locator('#quote-result')).toContainText('MET Sport');
@@ -260,13 +267,13 @@ test('marketplace quick questions, notifications, LINE and five mobile shortcuts
  await expect(dialog.getByRole('log')).toContainText('งบที่ได้รับอนุมัติ');
  await dialog.getByRole('button',{name:'ปิดกล่องถามตอบ'}).click();
  await page.getByRole('button',{name:'แจ้งเตือน',exact:true}).click();
- await expect(dialog.getByRole('link',{name:'เปิดบัญชีลูกค้าและแจ้งเตือน'})).toHaveAttribute('href','#/account');
+ await expect(dialog.getByRole('link',{name:'เปิดบัญชีลูกค้าและแจ้งเตือน'})).toHaveAttribute('href','/#/account');
  await dialog.getByRole('button',{name:'ปิดแจ้งเตือน'}).click();
  const nav=page.getByRole('navigation',{name:'ทางลัดบนมือถือ'});
  if(info.project.name==='iPhone WebKit'){
    await expect(nav.getByRole('link')).toHaveCount(4);await expect(nav.getByRole('button')).toHaveCount(1);
    await expect(nav.getByRole('link',{name:'หน้าแรก'})).toHaveAttribute('aria-current','page');
-   await expect(nav.getByRole('link',{name:'เอกสารเบิกงบ'})).toHaveAttribute('href','https://store.chaylueklab.com/school-systems#procurement-samples');
+   await expect(nav.getByRole('link',{name:'เอกสารเบิกงบ'})).toHaveAttribute('href','/procurement');
    await nav.getByRole('link',{name:'ขอใบเสนอราคา'}).click();
    await expect(nav.getByRole('link',{name:'ขอใบเสนอราคา'})).toHaveAttribute('aria-current','page');
    await nav.getByRole('button',{name:'ติดต่อเรา'}).click();
@@ -274,7 +281,7 @@ test('marketplace quick questions, notifications, LINE and five mobile shortcuts
    await dialog.getByRole('button',{name:'ปิดช่องทางติดต่อ'}).click();
    await page.setViewportSize({width:320,height:640});
    await nav.getByRole('link',{name:'ระบบทั้งหมด'}).click();
-   await expect(page.locator('[data-market-card="met-sport"]')).toBeVisible();
+   await expect(page.locator('[data-school-product="met-sport"]')).toBeVisible();
    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
    const buttonBox=await line.boundingBox(),navBox=await nav.boundingBox();
    expect(buttonBox.y+buttonBox.height).toBeLessThan(navBox.y);

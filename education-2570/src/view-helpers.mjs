@@ -1,0 +1,2 @@
+export const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
+export const head = (title, text = '', homeHref = '/education') => `<div class="page-head"><div class="container"><div class="breadcrumb"><a href="${esc(homeHref)}">หน้าหลัก</a> / ${esc(title)}</div><h1>${esc(title)}</h1>${text ? `<p>${esc(text)}</p>` : ''}</div></div>`;
