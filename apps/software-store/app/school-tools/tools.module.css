@@ -1,0 +1,157 @@
+.page {
+  max-width: 1040px;
+  margin: 32px auto 64px;
+  display: grid;
+  gap: 24px;
+}
+.header,
+.card {
+  min-width: 0;
+  background: var(--surface, #101d2a);
+  border: 1px solid var(--line, #d9e0e8);
+  border-radius: 18px;
+  padding: clamp(18px, 3vw, 32px);
+}
+.header {
+  border-top: 4px solid #188678;
+}
+.header h1 {
+  margin: 10px 0;
+}
+.card h2 {
+  margin-top: 0;
+}
+.grid,
+.fields {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
+}
+.row {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.row form {
+  margin: 0;
+}
+.list {
+  display: grid;
+  gap: 12px;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.list > li {
+  border-bottom: 1px solid var(--line, #d9e0e8);
+  padding: 12px 0;
+  overflow-wrap: anywhere;
+}
+.list > li:last-child {
+  border-bottom: 0;
+}
+.rank {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  font-size: 1.12rem;
+}
+.rank strong {
+  color: var(--accent, #147164);
+}
+.table {
+  overflow-x: auto;
+}
+.table table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.table th,
+.table td {
+  padding: 9px;
+  border-bottom: 1px solid var(--line, #d9e0e8);
+  text-align: start;
+  white-space: nowrap;
+}
+.status {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(82px, 1fr));
+  gap: 5px;
+}
+.status label,
+.option {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 9px;
+  border: 1px solid var(--line, #d9e0e8);
+  border-radius: 8px;
+}
+.status input,
+.option input {
+  width: auto;
+}
+.status label:has(input:checked),
+.option:has(input:checked) {
+  border-color: #188678;
+  background: color-mix(in srgb, #188678 12%, transparent);
+}
+.check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.check input {
+  width: auto;
+}
+.worksheet {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.85;
+}
+.share {
+  display: grid;
+  gap: 8px;
+  align-items: start;
+  min-width: 0;
+}
+.share input {
+  width: 100%;
+}
+.share img {
+  background: white;
+  border-radius: 8px;
+}
+.question {
+  min-width: 0;
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  border: 1px solid var(--line, #d9e0e8);
+  border-radius: 10px;
+  padding: 12px;
+}
+.question legend {
+  padding: 0 5px;
+}
+@media (max-width: 550px) {
+  .page {
+    margin-top: 16px;
+  }
+  .card,
+  .header {
+    border-radius: 12px;
+  }
+}
+
+.live:fullscreen {
+  max-width: none;
+  margin: 0;
+  padding: 24px;
+  overflow: auto;
+  align-content: start;
+  background: var(--bg, #080f18);
+  color: var(--fg, #edf5f8);
+}

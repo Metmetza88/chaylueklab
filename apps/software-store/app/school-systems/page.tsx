@@ -3,6 +3,8 @@ import Link from "next/link";
 import ProcurementDocuments from "@/components/ProcurementDocuments";
 import {
   ArrowRight,
+  BookOpen,
+  Trophy,
   ClipboardCheck,
   Download,
   FileText,
@@ -109,7 +111,10 @@ export default function SchoolSystems() {
             เริ่มจากสองหรือสามงานที่เสียเวลามากที่สุดในแต่ละเทอม
           </p>
           <div className={styles.actions}>
-            <a className="btn" href="#modules">
+            <Link className="btn" href="/school-tools">
+              เปิดเครื่องมือสำหรับครู <ArrowRight size={16} />
+            </Link>
+            <a className="btn ghost" href="#modules">
               เลือกโมดูล <ArrowRight size={16} />
             </a>
             <a className="btn ghost" href="#procurement">
@@ -129,6 +134,55 @@ export default function SchoolSystems() {
             <li>เอกสารรับสมัครซ้ำและตามสถานะมอบตัวยาก</li>
           </ul>
         </aside>
+      </section>
+
+      <section className={styles.section} aria-labelledby="school-tools-title">
+        <h2 id="school-tools-title">เครื่องมือสำหรับครู</h2>
+        <div className={styles.cards}>
+          <article>
+            <Trophy size={23} aria-hidden="true" />
+            <h3>กีฬาสีและกิจกรรมโรงเรียน</h3>
+            <p>
+              บันทึกผลรายสนาม เปิดจอคะแนนและตารางแข่ง
+              และแจกเกียรติบัตรหลังปิดงาน
+            </p>
+            <Link href="/demo/met-sport">
+              ทดลองกีฬาสี <ArrowRight size={15} />
+            </Link>
+          </article>
+          <article>
+            <ClipboardCheck size={23} aria-hidden="true" />
+            <h3>เช็กชื่อและแจ้งผู้ปกครอง</h3>
+            <p>
+              เช็กชื่อในมือถือ ส่ง LINE ถึงผู้ปกครองที่ผูกบัญชี
+              และสรุปร้อยละการมาเรียน
+            </p>
+            <Link href="/demo/met-attendance">
+              ทดลองเช็กชื่อ <ArrowRight size={15} />
+            </Link>
+          </article>
+          <article>
+            <FileText size={23} aria-hidden="true" />
+            <h3>จัดซื้อและขอใบเสนอราคา</h3>
+            <p>
+              เลือกสินค้าและแพ็กเกจในวงเงิน ดาวน์โหลดร่างเอกสาร
+              และส่งรายการให้ร้าน
+            </p>
+            <Link href="/budget?catalog=shop">
+              เปิดเครื่องมือจัดซื้อ <ArrowRight size={15} />
+            </Link>
+          </article>
+          <article>
+            <BookOpen size={23} aria-hidden="true" />
+            <h3>คลังสื่อ ใบงาน และควิซ</h3>
+            <p>
+              แชร์ใบงานและแบบทดสอบผ่าน QR ให้นักเรียนทำในมือถือและเห็นคะแนนทันที
+            </p>
+            <Link href="/school-tools/lesson/sample">
+              ลองทำแบบทดสอบ <ArrowRight size={15} />
+            </Link>
+          </article>
+        </div>
       </section>
 
       <section className={styles.section} id="modules">
