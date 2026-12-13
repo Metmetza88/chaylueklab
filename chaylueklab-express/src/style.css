@@ -1048,3 +1048,21 @@ details {
     margin: 0;
   }
 }
+.feeGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 315px), 1fr));
+  gap: 16px;
+}
+.feeGrid .card {
+  border-top: 3px solid var(--blue);
+}
+.feeGrid .card + .card {
+  border-top-color: #13ae92;
+}
+.feeGrid strong {
+  font-size: clamp(24px, 3vw, 32px);
+  font-variant-numeric: tabular-nums;
+}
+.feeGrid .card .fields {
+  grid-template-columns: 1fr;
+}

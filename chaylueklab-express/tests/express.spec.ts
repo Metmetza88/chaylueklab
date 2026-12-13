@@ -128,6 +128,7 @@ for (const width of [360, 390, 768, 1024, 1440])
       "Cash & shifts",
       "Reports",
       "Branches",
+      "Fees & referrals",
       "Franchise plans",
       "Requests & orders",
       "Services",
@@ -217,4 +218,28 @@ test("branch rates fill the POS and monthly draft is unique", async ({
   await expect(p.locator("[name=cost]")).toHaveValue("30.00");
   await fill(p, "weight", "2");
   await expect(p.getByRole("alert")).toContainText("Rate changed");
+});
+test("record a package and partial referral payout", async ({ page: p }) => {
+  await button(p, "Branches").click();
+  for (const [k, v] of Object.entries({
+    code: "INVITE",
+    name: "Partner",
+    until: "2099-01-01",
+  }))
+    await fill(p, k, v);
+  await button(p, "Create branch").click();
+  await button(p, "Fees & referrals").click();
+  await p.locator('[name="referrer"]').selectOption("INVITE");
+  await fill(p, "amount", "4900");
+  await fill(p, "reference", "TEST-001");
+  p.once("dialog", (d) => d.accept());
+  await button(p, "Record package payment").click();
+  await expect(p.getByText(/INVITE · 10% · ฿490/)).toBeVisible();
+  await p.getByLabel("Branch", { exact: true }).selectOption("INVITE");
+  await expect(p.locator(".feeGrid")).toContainText("฿490");
+  await fill(p, "amount", "200");
+  await fill(p, "reference", "TEST-002");
+  p.once("dialog", (d) => d.accept());
+  await button(p, "Pay referral").click();
+  await expect(p.locator(".feeGrid")).toContainText("฿290");
 });

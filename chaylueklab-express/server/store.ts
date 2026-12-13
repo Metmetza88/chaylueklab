@@ -85,6 +85,18 @@ export async function run(q: Query, user: string, raw?: unknown) {
           )
         ).length,
       );
+    if (c.kind === "packagePaid" && c.referrer) {
+      const receiver = next.branches.find((x) => x.code === c.referrer);
+      ensure(receiver);
+      ensure(
+        (
+          await q(
+            "update express.branches set data=$2::text::jsonb where code=$1 returning code",
+            [receiver.code, json(receiver)],
+          )
+        ).length === 1,
+      );
+    }
     if (c.kind === "grant" || (c.kind === "branch" && c.application)) {
       const actor =
         c.kind === "grant"
@@ -142,6 +154,11 @@ export function project(s: Store, user: string) {
     const role = s.grants.find(
       (g) => g.branch === b.code && g.user === user,
     )?.role;
+    if (role !== "Owner" && role !== "Accountant") {
+      delete b.settlements;
+      delete b.rewards;
+      delete b.paidPackage;
+    } else if (b.paidPackage) delete b.paidPackage.referrer;
     if (role !== "Owner") {
       delete b.drafts;
       b.equipment = "";

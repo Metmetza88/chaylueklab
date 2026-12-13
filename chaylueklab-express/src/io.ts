@@ -13,6 +13,8 @@ export function rows(sales: Receipt[], code: string, demo: boolean) {
       "Cost THB",
       "Profit THB",
       "COD THB",
+      "System fee THB",
+      "Profit after fee THB",
     ],
     ...sales.map((r) => [
       demo ? "DEMO " + code : code,
@@ -23,6 +25,8 @@ export function rows(sales: Receipt[], code: string, demo: boolean) {
       r.cost / 100,
       (r.total - r.cost) / 100,
       (r.parcel?.cod ?? 0) / 100,
+      (r.share?.amount ?? 0) / 100,
+      (r.total - r.cost - (r.share?.amount ?? 0)) / 100,
     ]),
   ];
 }

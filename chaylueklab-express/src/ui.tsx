@@ -13,6 +13,7 @@ export type Page =
   | "parcels"
   | "stock"
   | "finance"
+  | "fees"
   | "reports"
   | "branches"
   | "packages"

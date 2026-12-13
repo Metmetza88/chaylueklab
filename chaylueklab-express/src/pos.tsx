@@ -2,6 +2,8 @@ import { useState } from "react";
 import { ScanBarcode, ShoppingCart, Plus, Minus, Printer } from "lucide-react";
 import {
   canVoid,
+  shareAmount,
+  sharesOf,
   ratesFor,
   type Rate,
   calculate,
@@ -148,6 +150,9 @@ export function Pos() {
         line.qty * (b.products.find((p) => p.sku === line.sku)?.cost ?? 0),
       0,
     );
+  const systemFee = parcel
+    ? shareAmount(bill.fee - bill.cost - bill.discount, sharesOf(b).system)
+    : 0;
   async function submit(d: FormData) {
     if (outdated) return;
     const p = parcel
@@ -476,6 +481,18 @@ export function Pos() {
                   {t("กำไรขั้นต้น", "Gross profit")}
                   <b className="pill">{money(total - costs)}</b>
                 </div>
+                {parcel && (
+                  <>
+                    <div className="line">
+                      {t("ค่าระบบ", "System fee")} {sharesOf(b).system / 100}%{" "}
+                      <b>{money(systemFee)}</b>
+                    </div>
+                    <div className="line">
+                      {t("กำไรหลังค่าระบบ", "Profit after fee")}
+                      <b>{money(total - costs - systemFee)}</b>
+                    </div>
+                  </>
+                )}
                 {input("tender", t("รับเงินสด", "Cash received"))}
                 <p>
                   {t("เงินทอน", "Change")} ·{" "}

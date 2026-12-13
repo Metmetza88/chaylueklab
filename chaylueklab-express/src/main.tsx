@@ -6,6 +6,7 @@ import {
   Package,
   Boxes,
   Wallet,
+  HandCoins,
   ChartNoAxesCombined,
   Store as Shop,
   Layers,
@@ -50,6 +51,7 @@ import {
   Services,
   Assistant,
 } from "./business";
+import { Fees } from "./fees";
 import "./style.css";
 const dbKey = "chaylueklab.demo.v1";
 const auth =
@@ -318,6 +320,12 @@ function App() {
     [
       t("จัดการธุรกิจ", "Business"),
       [
+        [
+          "fees",
+          HandCoins,
+          t("ค่าระบบและค่าแนะนำ", "Fees & referrals"),
+          staff && (admin || role === "Owner" || role === "Accountant"),
+        ],
         ["branches", Shop, t("สาขาและสิทธิ์", "Branches"), admin || staff],
         ["packages", Layers, t("แพ็กเกจแฟรนไชส์", "Franchise plans"), true],
         [
@@ -621,6 +629,7 @@ function App() {
               {view === "stock" && <Stock />}
               {view === "parcels" && <Parcels />}
               {view === "finance" && <Finance />}
+              {view === "fees" && <Fees />}
               {view === "branches" && <Branches />}
               {view === "packages" && <Plans />}
               {view === "orders" && <Orders />}

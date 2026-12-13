@@ -55,6 +55,34 @@ test("PostgreSQL RLS, atomic approvals, idempotency, roles, license suspension, 
     });
     assert.equal((await cmd(customer, "BB")).grants[0].role, "Owner");
     assert.equal((await cmd(staff, "AA")).branches.length, 1);
+    await cmd(admin, "AA", {
+      kind: "packagePaid",
+      amount: 490000,
+      reference: "TR-1",
+      referrer: "BB",
+    });
+    assert.equal(
+      (await cmd(customer, "BB")).branches[0].rewards?.[0].amount,
+      49000,
+    );
+    await assert.rejects(
+      cmd(admin, "BB", {
+        kind: "settlement",
+        side: "payout",
+        amount: 1,
+        reference: "TR-1",
+      }),
+    );
+    await cmd(admin, "BB", {
+      kind: "settlement",
+      side: "payout",
+      amount: 10000,
+      reference: "TR-2",
+    });
+    assert.equal(
+      (await cmd(customer, "BB")).branches[0].settlements?.length,
+      1,
+    );
     await tx(async (q) => {
       await identify(q, staff);
       assert.equal(
