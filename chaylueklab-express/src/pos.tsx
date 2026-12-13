@@ -632,18 +632,30 @@ export function Finance() {
 }
 export function Parcels() {
   const { b, t, till, finance, save, preview } = useShop();
+  const [filter, filterBy] = useState("all");
   const [search, set] = useState(""),
     [limit, more] = useState(15);
   const records = b.sales.filter(
     (r) =>
       !r.voided &&
       r.parcel &&
+      (filter === "all" ||
+        (filter === "tracking" && !r.parcel.tracking && !r.returned) ||
+        (filter === "pickup" &&
+          r.parcel.tracking &&
+          !r.pickup &&
+          !r.returned) ||
+        (filter === "cod" && r.parcel.cod > 0 && !r.settled && !r.returned) ||
+        (filter === "return" && r.returned)) &&
       [
         r.id,
         r.parcel.tracking,
         r.parcel.carrier,
         r.pickup,
         r.parcel.receiver,
+        r.parcel.sender,
+        r.parcel.phone,
+        r.parcel.senderPhone,
       ].some((x) => x?.toLowerCase().includes(search.toLowerCase())),
   );
   return (
@@ -652,13 +664,34 @@ export function Parcels() {
         title={t("ค้นหาพัสดุในร้าน • บันทึกด้วยมือ", "Local records • manual only")}
         extra={<ScanBarcode />}
       >
+        <div className="flex">
+          {[
+            ["all", t("ทั้งหมด", "All")],
+            ["tracking", t("รอเลขพัสดุ", "Awaiting tracking")],
+            ["pickup", t("รอเข้ารับ", "Awaiting pickup")],
+            ["cod", t("COD ค้างรับ", "Pending COD")],
+            ["return", t("ตีกลับ", "Returns")],
+          ].map(([key, label]) => (
+            <button
+              key={key}
+              className={filter === key ? "primary" : ""}
+              aria-pressed={filter === key}
+              onClick={() => {
+                filterBy(key);
+                more(15);
+              }}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
         <input
           type="search"
           value={search}
           onChange={(e) => set(e.target.value)}
           placeholder={t(
-            "เลขติดตาม / รอบรับ / ผู้รับ / บริษัท",
-            "Tracking / pickup batch / recipient / carrier",
+            "เลขติดตาม / รอบรับ / ชื่อ / เบอร์โทร / บริษัท",
+            "Tracking / batch / name / phone / carrier",
           )}
         />
       </Card>
@@ -743,7 +776,11 @@ export function Paper({
   doc: Receipt | Order;
   close: () => void;
 }) {
-  const { t, b, manager, save } = useShop();
+  const { t, b, manager, save, till } = useShop();
+  const slip =
+    till && doc.kind === "sale" && !doc.voided && !doc.returned
+      ? doc.parcel
+      : undefined;
   const [size, set] = useState("80");
   return (
     <div className="overlay">
@@ -758,6 +795,11 @@ export function Paper({
             >
               <option>58</option>
               <option>80</option>
+              {slip && (
+                <option value="100">
+                  {t("ใบภายในร้าน", "Store slip")} 100 × 150
+                </option>
+              )}
             </select>
           )}
           <button className="primary" onClick={() => window.print()}>
@@ -765,73 +807,106 @@ export function Paper({
             Print / PDF
           </button>
         </div>
-        <article style={{ width: doc.kind === "sale" ? size + "mm" : "auto" }}>
-          <h3>CHAYLUEKLAB EXPRESS</h3>
-          {demo && <b>DEMO • {t("เอกสารทดลอง", "Sample")}</b>}
-          <p>{doc.kind === "sale" ? b.name + " · " + b.code : doc.name}</p>
-          {when(doc.at)} ·{" "}
-          {new Date(doc.at).toLocaleDateString("en-GB", {
-            timeZone: "Asia/Bangkok",
-          })}
-          <p>#{doc.id}</p>
-          {doc.kind === "sale" ? (
-            <>
-              <h3>
-                {doc.voided
-                  ? t("ยกเลิกบิลแล้ว", "VOID")
-                  : t("ใบเสร็จรับเงิน", "Receipt")}
-              </h3>
-              {doc.voided && (
-                <p>
-                  {when(doc.voided.at)} · {doc.voided.reason}
-                </p>
-              )}
-              {doc.parcel && (
-                <p>
-                  {doc.parcel.carrier} {money(doc.parcel.fee)}
-                  <br />
-                  {doc.parcel.tracking}
-                  <br />
-                  COD {money(doc.parcel.cod)}
-                </p>
-              )}
-              {doc.items.map((i) => (
-                <p key={i.sku}>
-                  {i.name} × {i.qty} {money(i.qty * i.price)}
-                </p>
-              ))}
-              <p>
-                {t("ค่าแพ็ก", "Packing")} {money(doc.packing)} ·{" "}
-                {t("ส่วนลด", "Discount")} {money(doc.discount)}
-              </p>
-              <b>
-                {t("สุทธิ", "Total")} {money(doc.total)}
-              </b>
-              <p>
-                {t("เงินสด", "Cash")} {money(doc.tender)} ·{" "}
-                {t("เงินทอน", "Change")} {money(doc.tender - doc.total)}
-              </p>
-            </>
-          ) : (
-            <>
-              <h3>
-                {doc.type === "quote"
-                  ? t("ใบเสนอราคา", "Quotation")
-                  : doc.type === "order"
-                    ? t("คำสั่งซื้อ", "Order")
-                    : t("ใบสมัคร", "Application")}{" "}
-                • DRAFT
-              </h3>
-              <p>
-                {doc.plan} · {money(doc.price)} · {doc.status}
-              </p>
+        {size === "100" && slip ? (
+          <article className="storeSlip">
+            <h3>CHAYLUEKLAB EXPRESS</h3>
+            <strong>
+              {demo ? "DEMO • " : ""}
               {t(
-                "ราคาวางแผน ยังไม่อนุมัติขาย ห้ามชำระเงิน",
-                "Planning only. No payment due.",
+                "ใบภายในร้าน • ไม่ใช่ฉลากขนส่ง",
+                "STORE ONLY • NOT A CARRIER LABEL",
               )}
-            </>
-          )}
-        </article>
+            </strong>
+            <p>
+              {b.code} · {when(doc.at)} · #{doc.id.slice(0, 8)}
+            </p>
+            <h3>{slip.carrier}</h3>
+            <b>{slip.tracking || t("ยังไม่มีเลขพัสดุ", "Awaiting tracking")}</b>
+            <hr />
+            <b>
+              {t("ผู้รับ", "To")} · {slip.receiver} · {slip.phone}
+            </b>
+            <p>{slip.address}</p>
+            <hr />
+            <b>
+              {t("ผู้ส่ง", "From")} · {slip.sender} · {slip.senderPhone}
+            </b>
+            <p>{slip.senderAddress}</p>
+            <hr />
+            {slip.weight} kg · {slip.width} × {slip.length} × {slip.height} cm
+            <h3>COD {money(slip.cod)}</h3>
+          </article>
+        ) : (
+          <article
+            style={{ width: doc.kind === "sale" ? size + "mm" : "auto" }}
+          >
+            <h3>CHAYLUEKLAB EXPRESS</h3>
+            {demo && <b>DEMO • {t("เอกสารทดลอง", "Sample")}</b>}
+            <p>{doc.kind === "sale" ? b.name + " · " + b.code : doc.name}</p>
+            {when(doc.at)} ·{" "}
+            {new Date(doc.at).toLocaleDateString("en-GB", {
+              timeZone: "Asia/Bangkok",
+            })}
+            <p>#{doc.id}</p>
+            {doc.kind === "sale" ? (
+              <>
+                <h3>
+                  {doc.voided
+                    ? t("ยกเลิกบิลแล้ว", "VOID")
+                    : t("ใบเสร็จรับเงิน", "Receipt")}
+                </h3>
+                {doc.voided && (
+                  <p>
+                    {when(doc.voided.at)} · {doc.voided.reason}
+                  </p>
+                )}
+                {doc.parcel && (
+                  <p>
+                    {doc.parcel.carrier} {money(doc.parcel.fee)}
+                    <br />
+                    {doc.parcel.tracking}
+                    <br />
+                    COD {money(doc.parcel.cod)}
+                  </p>
+                )}
+                {doc.items.map((i) => (
+                  <p key={i.sku}>
+                    {i.name} × {i.qty} {money(i.qty * i.price)}
+                  </p>
+                ))}
+                <p>
+                  {t("ค่าแพ็ก", "Packing")} {money(doc.packing)} ·{" "}
+                  {t("ส่วนลด", "Discount")} {money(doc.discount)}
+                </p>
+                <b>
+                  {t("สุทธิ", "Total")} {money(doc.total)}
+                </b>
+                <p>
+                  {t("เงินสด", "Cash")} {money(doc.tender)} ·{" "}
+                  {t("เงินทอน", "Change")} {money(doc.tender - doc.total)}
+                </p>
+              </>
+            ) : (
+              <>
+                <h3>
+                  {doc.type === "quote"
+                    ? t("ใบเสนอราคา", "Quotation")
+                    : doc.type === "order"
+                      ? t("คำสั่งซื้อ", "Order")
+                      : t("ใบสมัคร", "Application")}{" "}
+                  • DRAFT
+                </h3>
+                <p>
+                  {doc.plan} · {money(doc.price)} · {doc.status}
+                </p>
+                {t(
+                  "ราคาวางแผน ยังไม่อนุมัติขาย ห้ามชำระเงิน",
+                  "Planning only. No payment due.",
+                )}
+              </>
+            )}
+          </article>
+        )}
         {doc.kind === "sale" && manager && canVoid(b, doc) && (
           <details className="noPrint">
             <summary>{t("ยกเลิกบิลในกะนี้", "Void this receipt")}</summary>

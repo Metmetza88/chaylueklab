@@ -1022,3 +1022,29 @@ details {
   white-space: normal;
   margin-top: 8px;
 }
+.paper .storeSlip {
+  width: 94mm;
+  line-height: 1.3;
+  color: #111;
+  font-size: 11px;
+}
+.storeSlip strong {
+  display: block;
+  border: 2px solid;
+  padding: 3px;
+  margin: 4px 0;
+}
+.storeSlip p {
+  margin: 5px 0;
+  color: inherit;
+}
+@media print {
+  @page storeSlip {
+    size: 100mm 150mm;
+    margin: 3mm;
+  }
+  body:has(.storeSlip) {
+    page: storeSlip;
+    margin: 0;
+  }
+}

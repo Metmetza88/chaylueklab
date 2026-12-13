@@ -46,6 +46,13 @@ test("cash sale, parcel, receipt, lookup, close, export, reset", async ({
     .getByRole("button", { name: "Receipt" })
     .click();
   await expect(p.locator("article")).toContainText("฿45");
+  await p.getByLabel("mm").selectOption("100");
+  await expect(p.locator("article")).toContainText("NOT A CARRIER LABEL");
+  const pdf = (await p.pdf({ preferCSSPageSize: true })).toString("latin1");
+  const boxes = [...pdf.matchAll(/\/MediaBox\s*\[0 0 ([\d.]+) ([\d.]+)\]/g)];
+  expect(boxes).toHaveLength(1);
+  expect(Math.abs((+boxes[0][1] * 25.4) / 72 - 100)).toBeLessThan(1);
+  expect(Math.abs((+boxes[0][2] * 25.4) / 72 - 150)).toBeLessThan(1);
   await p.getByLabel("mm").selectOption("58");
   expect((await p.pdf()).length).toBeGreaterThan(500);
   await p.reload();
@@ -55,6 +62,13 @@ test("cash sale, parcel, receipt, lookup, close, export, reset", async ({
   await expect(
     p.getByText("Sender → Recipient", { exact: false }),
   ).toBeVisible();
+  await button(p, "Pending COD").click();
+  await expect(
+    p.getByText("Sender → Recipient", { exact: false }),
+  ).toBeVisible();
+  await button(p, "Awaiting pickup").click();
+  await p.locator('[name="action"]').selectOption("pickup");
+  await button(p, "All").click();
   await p.locator('[name="action"]').selectOption("pickup");
   await fill(p, "reference", "ROUND-1");
   await button(p, "Record").click();
