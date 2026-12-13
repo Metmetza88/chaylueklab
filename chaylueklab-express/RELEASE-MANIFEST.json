@@ -1,0 +1,33 @@
+{
+  "name": "CHAYLUEKLAB EXPRESS",
+  "developer": "WORAMET AI LAB",
+  "version": "0.1.0",
+  "branch": "feature/chaylueklab-express",
+  "applicationCommit": "a7936d9",
+  "workflowCommit": "b6a04f5",
+  "tz": "Asia/Bangkok",
+  "currency": "THB",
+  "release": "pilot-review",
+  "preview": {
+    "target": "preview",
+    "deployment": "dpl_DvpFkhnwPcpFPTCmrGN7P6vzkSzs",
+    "mode": "DEMO",
+    "storage": "browser",
+    "status": "READY",
+    "project": "satuek-parcel-counter",
+    "verifiedFiles": 5
+  },
+  "tests": {
+    "local": 10,
+    "chromium": 11,
+    "existingPreviousRun": 124
+  },
+  "production": false,
+  "databaseApplied": false,
+  "carrierMode": "manual",
+  "paymentsEnabled": false,
+  "pricing": "draft",
+  "sellable": false,
+  "sandboxPriceAdapter": "fixture-tested",
+  "staging": "blocked-configuration"
+}
