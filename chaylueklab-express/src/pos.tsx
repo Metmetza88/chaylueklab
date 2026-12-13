@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { ScanBarcode, ShoppingCart, Plus, Minus, Printer } from "lucide-react";
 import {
+  canVoid,
   calculate,
   shiftCash,
   type Party,
@@ -60,7 +61,13 @@ export function Pos() {
   const { b, t, save, preview, s } = useShop();
   const [parcel, setParcel] = useState(true),
     [cart, setCart] = useState<Record<string, number>>({}),
-    [bill, setBill] = useState({ packing: 0, fee: 0, discount: 0, tender: 0 });
+    [bill, setBill] = useState({
+      packing: 0,
+      fee: 0,
+      cost: 0,
+      discount: 0,
+      tender: 0,
+    });
   const [receipt, setReceipt] = useState(""),
     [scan, setScan] = useState(""),
     [error, setError] = useState("");
@@ -89,7 +96,6 @@ export function Pos() {
     setCart({ ...cart, [sku]: qty });
     setError("");
     setScan("");
-    dimensions({ weight: 0, width: 0, height: 0, length: 0, divisor: 0 });
   };
   const total =
     items.reduce(
@@ -100,6 +106,14 @@ export function Pos() {
     (parcel ? bill.fee : 0) +
     bill.packing -
     bill.discount;
+  const costs =
+    (parcel ? bill.cost : 0) +
+    items.reduce(
+      (sum, line) =>
+        sum +
+        line.qty * (b.products.find((p) => p.sku === line.sku)?.cost ?? 0),
+      0,
+    );
   async function submit(d: FormData) {
     const p = parcel
       ? ({
@@ -133,7 +147,7 @@ export function Pos() {
     if (id) {
       setCart({});
       setReceipt(id);
-      setBill({ packing: 0, fee: 0, discount: 0, tender: 0 });
+      setBill({ packing: 0, fee: 0, cost: 0, discount: 0, tender: 0 });
       setError("");
       setScan("");
       dimensions({ weight: 0, width: 0, height: 0, length: 0, divisor: 0 });
@@ -149,7 +163,7 @@ export function Pos() {
         min="0"
         step=".01"
         name={key}
-        defaultValue="0"
+        defaultValue={key === "cost" ? undefined : "0"}
         onInput={(e) =>
           setBill({ ...bill, [key]: baht(e.currentTarget.value) })
         }
@@ -162,7 +176,7 @@ export function Pos() {
         <Shift />
       ) : (
         <>
-          {latest && (
+          {latest && !latest.voided && (
             <Card
               title={
                 t("บันทึกแล้ว • เงินทอน ", "Saved • Change ") +
@@ -187,7 +201,7 @@ export function Pos() {
               className={!parcel ? "primary" : ""}
               onClick={() => {
                 setParcel(false);
-                setBill({ ...bill, fee: 0 });
+                setBill({ ...bill, fee: 0, cost: 0 });
                 dimensions({
                   weight: 0,
                   width: 0,
@@ -309,11 +323,7 @@ export function Pos() {
                       </div>
                       <div className="fields">
                         {input("fee", t("ค่าส่งที่เรียกเก็บ", "Shipping fee"))}
-                        <Field
-                          label={t("ต้นทุนขนส่ง", "Shipping cost")}
-                          mode="cash"
-                          name="cost"
-                        />
+                        {input("cost", t("ต้นทุนขนส่ง", "Shipping cost"))}
                         <Field
                           label="COD (THB)"
                           mode="cash"
@@ -387,6 +397,10 @@ export function Pos() {
                 <div className="line">
                   {t("ยอดสุทธิ", "Total")}
                   <strong>{money(total)}</strong>
+                </div>
+                <div className="line">
+                  {t("กำไรขั้นต้น", "Gross profit")}
+                  <b className="pill">{money(total - costs)}</b>
                 </div>
                 {input("tender", t("รับเงินสด", "Cash received"))}
                 <p>
@@ -465,7 +479,7 @@ export function Stock() {
   );
 }
 export function Finance() {
-  const { b, t, till, finance, save } = useShop();
+  const { b, t, till, finance, save, preview } = useShop();
   return (
     <>
       {till && <Shift />}
@@ -506,6 +520,18 @@ export function Finance() {
           ))}
         </Card>
       )}
+      {finance && b.sales.some((r) => r.voided) && (
+        <Card title={t("บิลที่ยกเลิก", "Voided receipts")}>
+          {b.sales
+            .filter((r) => r.voided)
+            .map((r) => (
+              <div className="line" key={r.id}>
+                <button onClick={() => preview(r)}>#{r.id.slice(0, 8)}</button>
+                {when(r.voided!.at)} · {r.voided!.reason} · {money(r.total)}
+              </div>
+            ))}
+        </Card>
+      )}
       <Card title={t("ประวัติกะ • ผลต่างเงินสด", "Shifts • cash variance")}>
         {b.shifts.map((x) => (
           <div key={x.id} className="line">
@@ -525,6 +551,7 @@ export function Parcels() {
     [limit, more] = useState(15);
   const records = b.sales.filter(
     (r) =>
+      !r.voided &&
       r.parcel &&
       [
         r.id,
@@ -631,7 +658,7 @@ export function Paper({
   doc: Receipt | Order;
   close: () => void;
 }) {
-  const { t, b } = useShop();
+  const { t, b, manager, save } = useShop();
   const [size, set] = useState("80");
   return (
     <div className="overlay">
@@ -664,7 +691,16 @@ export function Paper({
           <p>#{doc.id}</p>
           {doc.kind === "sale" ? (
             <>
-              <h3>{t("ใบเสร็จรับเงิน", "Receipt")}</h3>
+              <h3>
+                {doc.voided
+                  ? t("ยกเลิกบิลแล้ว", "VOID")
+                  : t("ใบเสร็จรับเงิน", "Receipt")}
+              </h3>
+              {doc.voided && (
+                <p>
+                  {when(doc.voided.at)} · {doc.voided.reason}
+                </p>
+              )}
               {doc.parcel && (
                 <p>
                   {doc.parcel.carrier} {money(doc.parcel.fee)}
@@ -711,6 +747,39 @@ export function Paper({
             </>
           )}
         </article>
+        {doc.kind === "sale" && manager && canVoid(b, doc) && (
+          <details className="noPrint">
+            <summary>{t("ยกเลิกบิลในกะนี้", "Void this receipt")}</summary>
+            <p>
+              {t(
+                "คืนสินค้าเข้าสต๊อกและลดยอดเงินสด กรุณาคืนเงินสดให้ลูกค้าด้วยตนเอง",
+                "Restores stock and reduces cash. Return cash manually.",
+              )}
+            </p>
+            <Form
+              action={t("ยืนยันยกเลิกบิล", "Confirm void")}
+              submit={async (d) => {
+                if (
+                  !confirm(
+                    t("ยืนยันคืนเงินสดและยกเลิกบิล ", "Confirm cash reversal ") +
+                      money(doc.total) +
+                      "?",
+                  )
+                )
+                  return;
+                const result = await save({
+                  kind: "void",
+                  id: doc.id,
+                  reason: get(d, "reason"),
+                });
+                if (result) close();
+                return result;
+              }}
+            >
+              <Field name="reason" label={t("เหตุผล", "Reason")} />
+            </Form>
+          </details>
+        )}
       </section>
     </div>
   );

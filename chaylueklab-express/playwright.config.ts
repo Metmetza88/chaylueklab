@@ -17,7 +17,7 @@ export default defineConfig({
       url: "http://127.0.0.1:4174",
     },
     {
-      command: "npx vite --host 127.0.0.1 --port 4175 --strictPort",
+      command: "npx vite --host 127.0.0.1 --port 4175 --strictPort --bypass-lock",
       url: "http://127.0.0.1:4175",
       env: {
         VITE_MODE: "shop",

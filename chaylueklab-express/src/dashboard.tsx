@@ -81,7 +81,9 @@ export function Sales({ sales }: { sales: Receipt[] }) {
                 <b>{money(r.total)}</b>
               </td>
               <td>
-                <span className="pill">{t("เงินสด", "Cash")}</span>
+                <span className="pill">
+                  {r.voided ? t("ยกเลิก", "VOID") : t("เงินสด", "Cash")}
+                </span>
               </td>
               <td>
                 <button

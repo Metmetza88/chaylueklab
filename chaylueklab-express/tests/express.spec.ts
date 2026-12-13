@@ -152,3 +152,25 @@ test("stock, ticket, service flag and audit", async ({ page: p }) => {
   await button(p, "Audit log").click();
   await expect(p.getByText("· flag", { exact: false })).toBeVisible();
 });
+test("void a mistaken sale and retain its original receipt", async ({
+  page: p,
+}) => {
+  await button(p, "New parcel").click();
+  await button(p, "Open shift").click();
+  await button(p, "Products only").click();
+  await p.getByLabel("SKU", { exact: true }).fill("BOX-A");
+  await p.getByLabel("SKU", { exact: true }).press("Enter");
+  await fill(p, "tender", "12");
+  await expect(p.locator(".basket")).toContainText("฿6");
+  await button(p, "Confirm sale").click();
+  await expect(p.getByText("Saved • Change ฿0")).toBeVisible();
+  await button(p, "Receipt").first().click();
+  await p.getByText("Void this receipt").click();
+  await fill(p, "reason", "Duplicate bill");
+  p.once("dialog", (d) => d.accept());
+  await button(p, "Confirm void").click();
+  await expect(p.getByText("VOID", { exact: true })).toBeVisible();
+  await button(p, "Cash & shifts").click();
+  await expect(p.getByText(/Duplicate bill/)).toBeVisible();
+  await expect(p.getByText(/Expected cash/)).toContainText("฿0");
+});

@@ -104,3 +104,46 @@ test("permissions, sandbox flags and rejected data", () => {
   );
   assert.throws(() => run({ kind: "open", amount: 0.1 }, demoUser));
 });
+test("void preserves evidence, reverses stock, COD, gross profit and cash exactly once", () => {
+  let s = seed();
+  const staff = crypto.randomUUID();
+  const branch = s.branches[0].code;
+  s.grants.push({ branch, user: staff, role: "Staff" });
+  function run(command: Command, user = demoUser) {
+    s = apply(s, { branch, key: crypto.randomUUID(), command }, user);
+  }
+  run({ kind: "open", amount: 500 });
+  const before = summary(s.branches[0], day());
+  const parcel = { ...s.branches[0].sales[0].parcel!, cod: 5000 };
+  const sale = {
+    kind: "sale" as const,
+    items: [{ sku: "BOX-A", qty: 1 }],
+    packing: 0,
+    discount: 0,
+    tender: 99999,
+    parcel,
+  };
+  run(sale);
+  const undo = {
+    kind: "void" as const,
+    id: s.branches[0].sales[0].id,
+    reason: "Duplicate",
+  };
+  assert.throws(() => run(undo, staff));
+  assert.throws(() => run({ ...undo, reason: " " }));
+  run(undo);
+  assert.throws(() => run(undo));
+  assert.throws(() =>
+    run({ kind: "parcel", action: "settle", id: undo.id, reference: "COD" }),
+  );
+  const b = s.branches[0];
+  assert.equal(b.products[0].qty, 64);
+  assert.equal(b.sales[0].voided?.by, demoUser);
+  assert.equal(shiftCash(b, b.shifts[0].id), 500);
+  assert.deepEqual(summary(b, day()), before);
+  run({ ...sale, parcel: { ...parcel, tracking: "DEMO-ONLY" } });
+  assert.throws(() => run({ ...undo, id: s.branches[0].sales[0].id }));
+  run(sale);
+  run({ kind: "close", amount: 0 });
+  assert.throws(() => run({ ...undo, id: s.branches[0].sales[0].id }));
+});

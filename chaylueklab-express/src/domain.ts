@@ -88,6 +88,7 @@ const request = z.object({
 });
 const commands = z.discriminatedUnion("kind", [
   sale,
+  z.object({ kind: z.literal("void"), id: z.uuid(), reason: str }),
   product,
   z.object({ kind: z.literal("stock"), sku, qty: count }),
   z.object({ kind: z.literal("open"), amount: cash }),
@@ -146,6 +147,7 @@ export type Receipt = Omit<Sale, "items"> & {
   pickup?: string;
   returned?: string;
   settled?: string;
+  voided?: { at: string; by: string; reason: string };
 };
 type Product = Omit<z.infer<typeof product>, "kind">;
 type Line = Product;
@@ -245,9 +247,21 @@ export function calculate(b: Branch, c: Sale) {
   );
   return { items, total, cost };
 }
+export function canVoid(b: Branch, r: Receipt) {
+  return (
+    !r.voided &&
+    !r.pickup &&
+    !r.returned &&
+    !r.settled &&
+    !r.parcel?.tracking &&
+    b.shifts.some((x) => x.id === r.shift && !x.end)
+  );
+}
 export const shiftCash = (b: Branch, id: string) =>
   (b.shifts.find((x) => x.id === id)?.opening ?? 0) +
-  b.sales.filter((x) => x.shift === id).reduce((a, r) => a + r.total, 0) +
+  b.sales
+    .filter((x) => x.shift === id && !x.voided)
+    .reduce((a, r) => a + r.total, 0) +
   b.entries
     .filter((x) => x.shift === id && x.type !== "commission")
     .reduce((a, r) => a + (r.type === "income" ? r.amount : -r.amount), 0);
@@ -388,6 +402,17 @@ export function apply(
           b.sales.unshift({ ...c, ...calc, id, at, shift: shift.id });
           break;
         }
+        case "void": {
+          const receipt = b.sales.find((r) => r.id === c.id);
+          ensure(manager && receipt && canVoid(b, receipt));
+          for (const item of receipt.items) {
+            const product = b.products.find((p) => p.sku === item.sku);
+            ensure(product && product.qty + item.qty <= 1000000);
+            product.qty += item.qty;
+          }
+          receipt.voided = { at, by: user, reason: c.reason };
+          break;
+        }
         case "ledger":
           ensure(
             (manager || role === "Accountant") && shift,
@@ -397,7 +422,7 @@ export function apply(
           break;
         case "parcel": {
           const r = b.sales.find((r) => r.id === c.id);
-          ensure(r?.parcel);
+          ensure(r?.parcel && !r.voided);
           if (c.action === "settle") {
             ensure(
               (manager || role === "Accountant") &&
@@ -464,7 +489,7 @@ function checkTracking(b: Branch, number: string) {
   );
 }
 export function summary(b: Branch, date: string) {
-  const sales = b.sales.filter((r) => day(r.at).startsWith(date)),
+  const sales = b.sales.filter((r) => !r.voided && day(r.at).startsWith(date)),
     entries = b.entries.filter((r) => day(r.at).startsWith(date));
   const sum = (type: string) =>
     entries.filter((x) => x.type === type).reduce((a, r) => a + r.amount, 0);
@@ -479,7 +504,8 @@ export function summary(b: Branch, date: string) {
     expense: sum("expense"),
     commission: sum("commission"),
     cod: b.sales.reduce(
-      (a, r) => a + (!r.settled && !r.returned ? (r.parcel?.cod ?? 0) : 0),
+      (a, r) =>
+        a + (!r.voided && !r.settled && !r.returned ? (r.parcel?.cod ?? 0) : 0),
       0,
     ),
   };
