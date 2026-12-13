@@ -8,8 +8,10 @@
     "build": "npm run check && vite build",
     "check": "tsc --noEmit",
     "e2e": "playwright test",
-    "lint": "biome lint src server api tests",
-    "staging:check": "tsx server/check-staging.ts"
+    "lint": "biome lint src server api tests staging",
+    "staging:check": "tsx server/check-staging.ts",
+    "staging:local": "bash staging/local.sh",
+    "staging:verify": "tsx staging/verify.ts"
   },
   "keywords": [],
   "author": "",

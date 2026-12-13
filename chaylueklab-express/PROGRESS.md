@@ -48,3 +48,10 @@
 - ผลท้ายรอบ Chromium 11/11 ผ่าน รวม PDF และหน้าจอ 360–1440 px รายละเอียดใน TEST-REPORT.md
 - งานต่อที่ต้องมีสิทธิ์เพิ่ม: จัดให้เข้าถึง Staging ที่แยกจากฐานเดิมและบัญชีทดสอบตาม OWNER-ACTIONS.md ตั้งค่าฝั่งเซิร์ฟเวอร์สำหรับ Sandbox เฉพาะสาขาที่ได้รับอนุญาต แล้วทดสอบ Auth, RLS, การบันทึกถาวรข้ามเครื่อง และผล API จริง ห้ามใช้ Demo เก็บข้อมูลลูกค้า
 - GitHub Actions สำหรับ a7936d9 ผ่าน [Express](https://github.com/Metmetza88/chaylueklab/actions/runs/49161776395), [CodeQL](https://github.com/Metmetza88/chaylueklab/actions/runs/49161776359) และ [Quality checks](https://github.com/Metmetza88/chaylueklab/actions/runs/49161776340)
+
+## รอบต่อจาก main ede98e6 หลัง PR #64 รวมแล้ว
+
+- ไม่พบ Supabase staging แยกหรือค่ารับรองที่ใช้ตรวจ staging กลางได้ จึงแยก PostgreSQL 17 และ Supabase Auth ใน Docker เครื่องทดสอบเท่านั้น ดู staging/README.md ใช้ volume ถาวรและตรวจ schema ก่อนเตรียมฐาน
+- พบและแก้การแปลง JSONB ซ้ำในไดรเวอร์ PostgreSQL ด้วยการแปลง text เป็น jsonb อย่างชัดเจน โหมด shop ใช้ API เดิม
+- npm run staging:verify ผ่านบนสอง Chromium contexts ใช้ Auth และฐานจริงในเครื่อง ทดสอบสองบัญชีสองสาขา เขียนและอ่านซ้ำหลังล็อกอินใหม่ ปฏิเสธข้ามสาขา 403 ข้อมูลเก่า 412 และ idempotency ไม่มีการย้ายข้อมูลร้านจริง
+- ค้างการตรวจหลายอุปกรณ์บน hosted staging และสิทธิ์ SHIPPOP ของ Express ทำค่าระบบและค่าแนะนำต่อในโครงการเดิม

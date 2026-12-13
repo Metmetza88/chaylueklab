@@ -10,5 +10,5 @@
     "noEmit": true,
     "allowImportingTsExtensions": true
   },
-  "include": ["src", "api", "tests", "server", "*.ts"]
+  "include": ["src", "api", "tests", "server", "staging", "*.ts"]
 }

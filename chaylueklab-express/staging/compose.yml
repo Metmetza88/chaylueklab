@@ -1,0 +1,46 @@
+name: chaylueklab-express-local
+services:
+  db:
+    image: postgres:17-alpine@sha256:69bacad2d537e24ac7f3e54cf875c3f0c2e8a985a40db3f63d27ab777748cd67
+    environment:
+      POSTGRES_PASSWORD: ${PG_ADMIN:?}
+    ports: ["127.0.0.1:54120:5432"]
+    volumes:
+      - expressdata:/var/lib/postgresql/data
+      - ${STAGE_DIR}/cert.pem:/cert.pem:ro
+      - ${STAGE_DIR}/key.pem:/key.pem:ro
+    entrypoint:
+      - /bin/sh
+      - -ec
+      - |
+        cp /key.pem /tmp/key.pem
+        cp /cert.pem /tmp/cert.pem
+        chown postgres:postgres /tmp/key.pem /tmp/cert.pem
+        chmod 600 /tmp/key.pem
+        exec docker-entrypoint.sh postgres -c ssl=on -c ssl_cert_file=/tmp/cert.pem -c ssl_key_file=/tmp/key.pem
+    healthcheck:
+      test: ["CMD-SHELL","pg_isready -h 127.0.0.1 -U postgres"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+  auth:
+    image: supabase/gotrue:v2.199.0@sha256:85c8323c05854ba911a8b2968c513e7e1b4cf7ebf75a30124ae923e7127cf01f
+    ports: ["127.0.0.1:54121:9999"]
+    environment:
+      GOTRUE_API_HOST: 0.0.0.0
+      GOTRUE_API_PORT: "9999"
+      API_EXTERNAL_URL: http://127.0.0.1:4194/auth/v1
+      GOTRUE_SITE_URL: http://127.0.0.1:4194
+      GOTRUE_DB_DRIVER: postgres
+      GOTRUE_DB_DATABASE_URL: postgres://local_auth:${PG_AUTH:?}@db:5432/postgres?sslmode=require
+      GOTRUE_JWT_SECRET: ${JWT_SECRET:?}
+      GOTRUE_JWT_AUD: authenticated
+      GOTRUE_JWT_DEFAULT_GROUP_NAME: authenticated
+      GOTRUE_EXTERNAL_EMAIL_ENABLED: "true"
+      GOTRUE_MAILER_AUTOCONFIRM: "true"
+      GOTRUE_EXTERNAL_ANONYMOUS_USERS_ENABLED: "false"
+    depends_on:
+      db:
+        condition: service_healthy
+volumes:
+  expressdata:
