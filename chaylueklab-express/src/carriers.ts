@@ -38,3 +38,24 @@ export type SandboxPrice = {
   codFee: number;
   cost: number;
 };
+
+export type SandboxJob = {
+  id: string;
+  code: string;
+  at: string;
+  cost: number;
+  cod: number;
+  stage:
+    | "booking"
+    | "booked"
+    | "confirming"
+    | "confirmed"
+    | "collecting"
+    | "pickup"
+    | "review";
+  purchase?: string;
+  reference?: string;
+  tracking?: string;
+  pickup?: string;
+  ticket?: string;
+};

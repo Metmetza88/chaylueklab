@@ -203,7 +203,11 @@ function App() {
               r.status +
               ")",
       );
-    const result = (await r.json()) as T;
+    const result = (
+      r.headers.get("content-type") === "application/pdf"
+        ? await r.blob()
+        : await r.json()
+    ) as T;
     if (start !== generation.current || signal?.aborted)
       throw Error("Cancelled");
     return result;
@@ -442,6 +446,15 @@ function App() {
         go,
         select,
         save,
+        shipment: async (data) => {
+          const result = await request<
+            import("./carriers").SandboxJob | { status: string } | Blob
+          >({ shipment: { ...data, branch } });
+          return result;
+        },
+        refreshShop: async () => {
+          if (!demo) update(await request());
+        },
         quote: (data) =>
           request<import("./carriers").SandboxPrice[]>({
             sandboxPrices: { ...data, branch },

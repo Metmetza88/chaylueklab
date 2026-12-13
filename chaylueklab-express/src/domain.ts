@@ -190,6 +190,8 @@ type Product = Omit<z.infer<typeof product>, "kind">;
 type Line = Product;
 export type Branch = z.infer<ReturnType<typeof branchSchema>> & {
   revision?: number;
+  sandboxAccess?: "price" | "write";
+  sandboxJobs?: import("./carriers").SandboxJob[];
   shares?: { system: number; referral: number };
   paidPackage?: {
     at: string;

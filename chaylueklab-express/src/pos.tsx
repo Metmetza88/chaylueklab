@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useRef } from "react";
 import { ScanBarcode, ShoppingCart, Plus, Minus, Printer } from "lucide-react";
 import {
   canVoid,
@@ -677,6 +677,7 @@ export function Parcels() {
   );
   return (
     <>
+      {!demo && till && !!b.sandboxJobs?.length && <SandboxJobs />}
       <Card
         title={t("ค้นหาพัสดุในร้าน • บันทึกด้วยมือ", "Local records • manual only")}
         extra={<ScanBarcode />}
@@ -987,7 +988,10 @@ function SandboxPrices({
 }: {
   size: { weight: number; width: number; height: number; length: number };
 }) {
-  const { quote, t } = useShop();
+  const { quote, t, b, shipment, refreshShop, go } = useShop();
+  const intent = useRef<{ id: string; input: Record<string, unknown> } | null>(
+    null,
+  );
   const [status, setStatus] = useState("");
   const [pending, loading] = useState(false);
   const [prices, setPrices] = useState<import("./carriers").SandboxPrice[]>([]);
@@ -1004,12 +1008,15 @@ function SandboxPrices({
         ]),
       );
     try {
-      const rows = await quote({
+      const input = {
+        branch: b.code,
         ...size,
         from: area("from"),
         to: area("to"),
         cod: Number(route.cod || 0),
-      });
+      };
+      const rows = await quote(input);
+      intent.current = { id: crypto.randomUUID(), input };
       setPrices(rows);
       if (!rows.length) setStatus(t("ไม่พบราคาที่ใช้ได้", "No eligible rates"));
     } catch (e) {
@@ -1028,9 +1035,41 @@ function SandboxPrices({
       loading(false);
     }
   }
+  async function book(code: string, cost: number) {
+    if (
+      !intent.current ||
+      pending ||
+      !confirm("Sandbox · " + code + " · " + money(cost) + "?")
+    )
+      return;
+    loading(true);
+    const data = intent.current;
+    intent.current = null;
+    setPrices([]);
+    try {
+      await shipment({ action: "book", ...data, code, cost });
+      await refreshShop();
+      go("parcels");
+    } catch {
+      setStatus(
+        t(
+          "ยังไม่ยืนยันการจอง โปรดตรวจรายการ Sandbox ก่อนทำซ้ำ",
+          "Unconfirmed. Check Sandbox jobs before retrying.",
+        ),
+      );
+      await refreshShop().catch(() => {});
+    } finally {
+      loading(false);
+    }
+  }
   return (
     <details>
       <summary>SHIPPOP · Sandbox</summary>
+      {!b.sandboxAccess && (
+        <p>
+          {t("ยังไม่เปิด Sandbox สำหรับสาขานี้", "Not configured for this branch")}
+        </p>
+      )}
       <p>
         {t(
           "ใช้ข้อมูลพื้นที่ทดสอบเท่านั้น ไม่ส่งข้อมูลลูกค้า ราคาไม่ลงบิล",
@@ -1073,7 +1112,13 @@ function SandboxPrices({
         </label>
         <button
           type="button"
-          disabled={!size.weight || !size.width || !size.height || !size.length}
+          disabled={
+            !b.sandboxAccess ||
+            !size.weight ||
+            !size.width ||
+            !size.height ||
+            !size.length
+          }
           onClick={check}
         >
           {pending ? "…" : t("เช็กราคา Sandbox", "Check Sandbox prices")}
@@ -1084,8 +1129,133 @@ function SandboxPrices({
         <div className="line" key={x.code}>
           {x.carrier} ({x.code}) · {money(x.shipping)} + COD {money(x.codFee)}{" "}
           <b>{money(x.cost)}</b>
+          {b.sandboxAccess === "write" && (
+            <button
+              type="button"
+              disabled={pending}
+              onClick={() => book(x.code, x.cost)}
+            >
+              {t("จองทดลอง", "Book test")}
+            </button>
+          )}
         </div>
       ))}
     </details>
+  );
+}
+
+function SandboxJobs() {
+  const { b, t, shipment, refreshShop } = useShop();
+  const [pending, setPending] = useState(false);
+  const [message, setMessage] = useState("");
+  const [time, setTime] = useState("");
+  const labels = {
+    booking: t("กำลังจอง", "Booking"),
+    booked: t("รอยืนยัน", "Booked"),
+    confirming: t("กำลังยืนยัน", "Confirming"),
+    confirmed: t("ยืนยันแล้ว", "Confirmed"),
+    collecting: t("กำลังเรียกรถ", "Requesting pickup"),
+    pickup: t("รับคำขอรถแล้ว", "Pickup accepted"),
+    review: t("ผลไม่ชัดเจน โปรดตรวจสอบ", "Check with provider"),
+  };
+  async function invoke(id: string, action: string) {
+    const write = action === "confirm" || action === "pickup";
+    if (
+      pending ||
+      (write &&
+        !confirm(t("ดำเนินการใน Sandbox เท่านั้น?", "Continue in Sandbox only?")))
+    )
+      return;
+    setPending(true);
+    setMessage("");
+    try {
+      const result = await shipment({ id, action, time });
+      if (result instanceof Blob) {
+        const link = document.createElement("a");
+        link.href = URL.createObjectURL(result);
+        link.download = "sandbox-100x150.pdf";
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+      } else if ("status" in result)
+        setMessage("Sandbox · " + id.slice(0, 8) + " · " + result.status);
+      if (write) await refreshShop();
+    } catch {
+      setMessage(
+        t(
+          "ไม่สามารถยืนยันผลได้ โปรดตรวจสอบก่อนทำซ้ำ",
+          "Result unavailable. Check before retrying.",
+        ),
+      );
+      await refreshShop().catch(() => {});
+    } finally {
+      setPending(false);
+    }
+  }
+  return (
+    <Card
+      title={t("SHIPPOP Sandbox • ห้ามใช้ส่งจริง", "SHIPPOP Sandbox • Do not ship")}
+    >
+      <p role="status">{message}</p>
+      <fieldset disabled={pending || !b.sandboxAccess}>
+        {b.sandboxJobs?.map((j) => (
+          <div key={j.id} className="line">
+            <div>
+              <b>
+                {j.code} · #{j.id.slice(0, 8)} · {labels[j.stage]}
+              </b>
+              <p>
+                {when(j.at)} · {money(j.cost)} · COD {money(j.cod * 100)}
+              </p>
+              {j.reference && <p>SHIPPOP {j.reference}</p>}
+              {j.tracking && <p>Sandbox Tracking · {j.tracking}</p>}
+              {j.pickup && (
+                <p>
+                  Pickup · {j.pickup} · Ticket {j.ticket}
+                </p>
+              )}
+            </div>
+            <div className="flex">
+              {j.stage === "booked" && b.sandboxAccess === "write" && (
+                <button onClick={() => invoke(j.id, "confirm")}>
+                  {t("ยืนยันจองทดลอง", "Confirm test")}
+                </button>
+              )}
+              {j.reference && (
+                <button onClick={() => invoke(j.id, "track")}>
+                  {t("ติดตาม", "Track")}
+                </button>
+              )}
+              {j.tracking && (
+                <button onClick={() => invoke(j.id, "label")}>
+                  PDF 100 × 150
+                </button>
+              )}
+              {j.stage === "confirmed" &&
+                b.sandboxAccess === "write" &&
+                ["FLE", "EMST"].includes(j.code) && (
+                  <>
+                    {j.code === "EMST" && (
+                      <label>
+                        {t("เวลานัดหมายในไทย", "Bangkok pickup time")}
+                        <input
+                          type="datetime-local"
+                          value={time}
+                          onChange={(e) => setTime(e.target.value)}
+                        />
+                      </label>
+                    )}
+                    <button
+                      disabled={j.code === "EMST" && !time}
+                      onClick={() => invoke(j.id, "pickup")}
+                    >
+                      {t("เรียกรถทดลอง", "Test pickup")}
+                    </button>
+                  </>
+                )}
+            </div>
+          </div>
+        ))}
+      </fieldset>
+    </Card>
   );
 }

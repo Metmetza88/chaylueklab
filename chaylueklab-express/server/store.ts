@@ -154,6 +154,7 @@ export function project(s: Store, user: string) {
     const role = s.grants.find(
       (g) => g.branch === b.code && g.user === user,
     )?.role;
+    if (role === "Accountant") delete b.sandboxJobs;
     if (role !== "Owner" && role !== "Accountant") {
       delete b.settlements;
       delete b.rewards;

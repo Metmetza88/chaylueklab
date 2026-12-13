@@ -36,6 +36,10 @@ type Context = {
   go: (p: Page) => void;
   select: (code: string) => void;
   save: (c: Command) => Promise<string | undefined>;
+  shipment: (
+    data: Record<string, unknown>,
+  ) => Promise<import("./carriers").SandboxJob | { status: string } | Blob>;
+  refreshShop: () => Promise<void>;
   quote: (
     data: Record<string, unknown>,
   ) => Promise<import("./carriers").SandboxPrice[]>;

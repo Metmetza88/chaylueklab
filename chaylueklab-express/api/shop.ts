@@ -7,6 +7,7 @@ import {
   authorizePrice,
   sandboxPrices,
 } from "../server/shippop.ts";
+import { shipment, shipmentRequest } from "../server/shipments.ts";
 import { ZodError } from "zod";
 let pool: ReturnType<typeof postgres> | undefined;
 export default async function shop(
@@ -62,9 +63,12 @@ export default async function shop(
       req.method === "POST" &&
       req.body &&
       typeof req.body === "object" &&
-      "sandboxPrices" in req.body
+      ("sandboxPrices" in req.body || "shipment" in req.body)
     ) {
-      const input = priceQuery.parse(req.body.sandboxPrices);
+      const input =
+        "shipment" in req.body
+          ? shipmentRequest.parse(req.body.shipment)
+          : priceQuery.parse(req.body.sandboxPrices);
       const snapshot = await transaction((q) => run(q, user));
       authorizePrice(
         snapshot as import("../src/domain.ts").Store,
@@ -85,6 +89,34 @@ export default async function shop(
       )
         return send(503);
       try {
+        if ("action" in input) {
+          const writes = process.env.SHIPPOP_ALLOW_SANDBOX_WRITES === "1";
+          if (
+            !["label", "track"].includes(input.action) &&
+            (!writes || !process.env.SHIPPOP_SANDBOX_EMAIL)
+          )
+            return send(503);
+          const result = await shipment(
+            async (callback) =>
+              (await transaction(callback)) as Awaited<
+                ReturnType<typeof callback>
+              >,
+            user,
+            input,
+            { key, writes, email: process.env.SHIPPOP_SANDBOX_EMAIL },
+          );
+          if (Buffer.isBuffer(result)) {
+            res.setHeader("Content-Type", "application/pdf");
+            res.setHeader(
+              "Content-Disposition",
+              'attachment; filename="sandbox-100x150.pdf"',
+            );
+            res.statusCode = 200;
+            res.end(result);
+            return;
+          }
+          return send(200, result);
+        }
         return send(200, await sandboxPrices(input, key));
       } catch {
         return send(502);
@@ -98,7 +130,24 @@ export default async function shop(
     const state = await transaction((q) =>
       run(q, user, req.method === "POST" ? req.body : undefined),
     );
-    return send(200, project(state as import("../src/domain.ts").Store, user));
+    const view = project(state as import("../src/domain.ts").Store, user);
+    const env = process.env;
+    const allowed = env.SHIPPOP_SANDBOX_BRANCHES?.split(",").map((x) =>
+      x.trim(),
+    );
+    for (const b of view.branches) {
+      if (
+        env.VERCEL_ENV !== "production" &&
+        env.SHIPPOP_SANDBOX_API_KEY?.trim() &&
+        allowed?.includes(b.code)
+      ) {
+        b.sandboxAccess =
+          env.SHIPPOP_ALLOW_SANDBOX_WRITES === "1" && env.SHIPPOP_SANDBOX_EMAIL
+            ? "write"
+            : "price";
+      }
+    }
+    return send(200, view);
   } catch (e) {
     if (e instanceof Error && e.message === "Stale branch") return send(412);
     if (e instanceof ZodError) return send(400);
