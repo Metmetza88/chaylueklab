@@ -30,4 +30,4 @@ node portable.mjs
 - [สถาปัตยกรรม](ARCHITECTURE.md) และ [ฐานข้อมูล](DATABASE-SCHEMA.md)
 - [API และพันธมิตร](API-INTEGRATION.md) และ [แฟรนไชส์](FRANCHISE-BUSINESS-MODEL.md)
 - [ความปลอดภัย](SECURITY.md) และ [ผลตรวจ](TEST-REPORT.md)
-- [สถานะ](FINAL-STATUS.md) และ [รายการส่งมอบ](RELEASE-MANIFEST.json)
+- [ความคืบหน้า](PROGRESS.md) และ [สถานะ](FINAL-STATUS.md) และ [รายการส่งมอบ](RELEASE-MANIFEST.json)

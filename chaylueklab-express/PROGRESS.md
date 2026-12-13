@@ -41,3 +41,10 @@
 - รายการพัสดุกรองรอเลข รอเข้ารับ ค้าง COD และตีกลับได้ ค้นชื่อหรือเบอร์โทรเพิ่มจากการค้นหาเดิม
 - เพิ่มใบภายในร้าน 100 × 150 มม. สำหรับผู้มีสิทธิ์หน้าร้าน ระบุชัดว่าไม่ใช่ฉลากขนส่ง ไม่มีการสร้างเลขพัสดุ
 - Chromium ตรวจ PDF 1 หน้าและขนาด MediaBox คลาดเคลื่อนไม่เกิน 1 มม. ผ่านพร้อมขั้นตอนขาย ค้นหาและปิดกะ ยังไม่ได้ทดสอบเครื่องพิมพ์จริง
+
+## ตรวจรับ Preview
+
+- อัปเดตเฉพาะ DEMO บนโครงการเดิม satuek-parcel-counter สำหรับ a7936d9 สถานะ READY ยืนยัน target ไม่ใช่ Production และไฟล์ผ่านลิงก์แชร์ตรงกับ build ทั้งห้ารายการ ไม่เก็บ token ลง Git
+- ผลท้ายรอบ Chromium 11/11 ผ่าน รวม PDF และหน้าจอ 360–1440 px รายละเอียดใน TEST-REPORT.md
+- งานต่อที่ต้องมีสิทธิ์เพิ่ม: จัดให้เข้าถึง Staging ที่แยกจากฐานเดิมและบัญชีทดสอบตาม OWNER-ACTIONS.md ตั้งค่าฝั่งเซิร์ฟเวอร์สำหรับ Sandbox เฉพาะสาขาที่ได้รับอนุญาต แล้วทดสอบ Auth, RLS, การบันทึกถาวรข้ามเครื่อง และผล API จริง ห้ามใช้ Demo เก็บข้อมูลลูกค้า
+- GitHub Actions สำหรับ a7936d9 ผ่าน [Express](https://github.com/Metmetza88/chaylueklab/actions/runs/49161776395), [CodeQL](https://github.com/Metmetza88/chaylueklab/actions/runs/49161776359) และ [Quality checks](https://github.com/Metmetza88/chaylueklab/actions/runs/49161776340)
