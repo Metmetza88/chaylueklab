@@ -10,9 +10,20 @@ export default defineConfig({
       ? { executablePath: "/usr/bin/chromium" }
       : {},
   },
-  webServer: {
-    command:
-      "npx vite preview --host 127.0.0.1 --port 4174 --strictPort --bypass-lock",
-    url: "http://127.0.0.1:4174",
-  },
+  webServer: [
+    {
+      command:
+        "npx vite preview --host 127.0.0.1 --port 4174 --strictPort --bypass-lock",
+      url: "http://127.0.0.1:4174",
+    },
+    {
+      command: "npx vite --host 127.0.0.1 --port 4175 --strictPort",
+      url: "http://127.0.0.1:4175",
+      env: {
+        VITE_MODE: "shop",
+        VITE_SUPABASE_URL: "https://auth.invalid",
+        VITE_SUPABASE_PUBLISHABLE_KEY: "fixture-only",
+      },
+    },
+  ],
 });

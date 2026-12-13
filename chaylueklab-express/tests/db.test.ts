@@ -92,7 +92,24 @@ test("PostgreSQL RLS, atomic approvals, idempotency, roles, license suspension, 
         discount: 0,
         tender: 200,
       };
+    const device = (await cmd(staff, "AA")).branches[0].revision;
     await cmd(staff, "AA", sale, key);
+    await assert.rejects(
+      tx((q) =>
+        run(q, staff, {
+          key: crypto.randomUUID(),
+          branch: "AA",
+          command: sale,
+          revision: device,
+        }),
+      ),
+      /Stale branch/,
+    );
+    assert.equal(
+      (await cmd(admin, "AA")).branches.find((b) => b.code === "AA")?.sales
+        .length,
+      1,
+    );
     assert.equal(
       (await cmd(staff, "AA", sale, key)).branches[0].sales.length,
       1,

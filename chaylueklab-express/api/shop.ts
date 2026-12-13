@@ -53,11 +53,17 @@ export default async function shop(
       (!req.body || JSON.stringify(req.body).length > 24000)
     )
       return send(400);
+    if (
+      req.method === "POST" &&
+      !(typeof req.body === "object" && req.body && "revision" in req.body)
+    )
+      return send(428);
     const state = await transaction((q) =>
       run(q, user, req.method === "POST" ? req.body : undefined),
     );
     return send(200, project(state as import("../src/domain.ts").Store, user));
   } catch (e) {
+    if (e instanceof Error && e.message === "Stale branch") return send(412);
     if (e instanceof ZodError) return send(400);
     if (e instanceof Error && e.message === "Access denied") return send(403);
     if (e instanceof Error && e.constructor === Error && !("code" in e))

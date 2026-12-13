@@ -131,6 +131,7 @@ export const envelope = z.object({
   key: z.uuid(),
   branch: code,
   command: commands,
+  revision: z.number().int().nonnegative().optional(),
 });
 export type Input = z.infer<typeof envelope>;
 type Sale = z.infer<typeof sale>;
@@ -149,6 +150,7 @@ export type Receipt = Omit<Sale, "items"> & {
 type Product = Omit<z.infer<typeof product>, "kind">;
 type Line = Product;
 export type Branch = z.infer<ReturnType<typeof branchSchema>> & {
+  revision?: number;
   products: Product[];
   sales: Receipt[];
   shifts: {
@@ -258,7 +260,7 @@ export function apply(
   user: string,
   at = new Date().toISOString(),
 ) {
-  const { command: c, branch, key: id } = envelope.parse(raw);
+  const { command: c, branch, key: id, revision } = envelope.parse(raw);
   if (state.audit.some((a) => a.user === user && a.id === id)) return state;
   const s = structuredClone(state),
     role = roleOf(s, branch, user),
@@ -319,6 +321,9 @@ export function apply(
     });
   } else {
     ensure(b && role !== "Customer");
+    const current = b.revision ?? 0;
+    ensure(revision === undefined || current === revision, "Stale branch");
+    if (c.kind !== "grant") b.revision = current + 1;
     const manager = admin || role === "Owner" || role === "Manager";
     const till = manager || role === "Staff";
     const shift = b.shifts.find((x) => !x.end);

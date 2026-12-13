@@ -1,5 +1,5 @@
 import { createRoot } from "react-dom/client";
-import { useEffect, useRef, useState } from "react";
+import { useEffectEvent, useEffect, useRef, useState } from "react";
 import {
   LayoutDashboard,
   ShoppingCart,
@@ -105,8 +105,12 @@ function App() {
     [message, notify] = useState(""),
     [err, error] = useState(""),
     [tick, resetView] = useState(0);
+  const [syncFailed, setSyncFailed] = useState(false);
+  const generation = useRef(0);
   const lock = useRef(false),
-    retry = useRef<{ key: string; payload: string } | null>(null);
+    retry = useRef<{ key: string; payload: string; revision: number } | null>(
+      null,
+    );
   const b = s.branches.find((x) => x.code === code) ?? s.branches[0];
   const branch = b?.code ?? "HQ";
   const role = roleOf(s, branch, user),
@@ -145,9 +149,20 @@ function App() {
     window.addEventListener("storage", sync);
     return () => window.removeEventListener("storage", sync);
   }, []);
-  async function request(body?: unknown) {
+  function clearUser() {
+    generation.current++;
+    update(initial());
+    login("");
+    select("");
+    go("dashboard");
+    setSyncFailed(false);
+    retry.current = null;
+  }
+  async function request(body?: unknown, signal?: AbortSignal) {
+    const start = generation.current;
     const token = (await auth?.auth.getSession())?.data.session?.access_token;
     const r = await fetch("/api/shop", {
+      signal: signal ?? AbortSignal.timeout(25000),
       method: body ? "POST" : "GET",
       headers: {
         Authorization: "Bearer " + token,
@@ -155,6 +170,25 @@ function App() {
       },
       body: body ? JSON.stringify(body) : undefined,
     });
+    if (start !== generation.current || signal?.aborted)
+      throw Error("Cancelled");
+    if (r.status === 401 && user) {
+      clearUser();
+      throw Error(
+        t("เซสชันหมดอายุ กรุณาเข้าสู่ระบบอีกครั้ง", "Session expired. Sign in again."),
+      );
+    }
+    if (r.status === 412) {
+      retry.current = null;
+      update(await request());
+      preview(undefined);
+      throw Error(
+        t(
+          "มีข้อมูลใหม่จากเครื่องอื่น ยังไม่ได้บันทึก โปรดตรวจสอบอีกครั้ง",
+          "Updated on another device. Check before saving again.",
+        ),
+      );
+    }
     if (!r.ok)
       throw Error(
         r.status === 429
@@ -167,10 +201,50 @@ function App() {
               r.status +
               ")",
       );
-    return (await r.json()) as Store;
+    const result = (await r.json()) as Store;
+    if (start !== generation.current || signal?.aborted)
+      throw Error("Cancelled");
+    return result;
   }
+  const syncRequest = useEffectEvent((signal: AbortSignal) =>
+    request(undefined, signal),
+  );
+  // A read started before a foreground operation must never replace its result.
+  useEffect(() => {
+    if (demo || !user) return;
+    const controller = new AbortController();
+    let reading = false;
+    async function sync() {
+      if (document.hidden || lock.current || reading) return;
+      reading = true;
+      const start = generation.current;
+      try {
+        const next = await syncRequest(
+          AbortSignal.any([controller.signal, AbortSignal.timeout(12000)]),
+        );
+        if (start !== generation.current || controller.signal.aborted) return;
+        update(next);
+        setSyncFailed(false);
+      } catch {
+        if (start === generation.current && !controller.signal.aborted)
+          setSyncFailed(true);
+      } finally {
+        reading = false;
+      }
+    }
+    const timer = setInterval(sync, 20000);
+    document.addEventListener("visibilitychange", sync);
+    window.addEventListener("online", sync);
+    return () => {
+      controller.abort();
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", sync);
+      window.removeEventListener("online", sync);
+    };
+  }, [user]);
   async function action(task: () => Promise<string>) {
     if (lock.current) return;
+    generation.current++;
     lock.current = true;
     loading(true);
     error("");
@@ -190,19 +264,24 @@ function App() {
         retry.current?.payload === payload
           ? retry.current.key
           : crypto.randomUUID();
-      const parsed = envelope.safeParse({ key, command, branch });
+      const revision =
+        retry.current?.key === key
+          ? retry.current.revision
+          : (b?.revision ?? 0);
+      const parsed = envelope.safeParse({ key, command, branch, revision });
       if (!parsed.success)
         throw Error(
           t("กรุณาตรวจข้อมูล", "Invalid input") +
             " · " +
             parsed.error.issues[0].path.join(" / "),
         );
-      retry.current = { key, payload };
+      retry.current = { key, payload, revision };
       const next = demo
         ? apply(load(), parsed.data, user)
         : await request(parsed.data);
       if (demo) localStorage.setItem(dbKey, JSON.stringify(next));
       update(next);
+      setSyncFailed(false);
       retry.current = null;
       notify(t("บันทึกเรียบร้อย", "Saved"));
       return key;
@@ -262,6 +341,10 @@ function App() {
   const nav = sections.flatMap((x) => [...x[1]]),
     current = nav.find((n) => n[0] === page && n[3]) ?? nav.find((n) => n[3])!;
   const view = current[0];
+  const currentPaper =
+    paper?.kind === "sale"
+      ? b?.sales.find((r) => r.id === paper.id)
+      : s.orders.find((o) => o.id === paper?.id);
   const account = (
     <div className="flex">
       <button className="icon" aria-label="Language" onClick={() => lang(!en)}>
@@ -404,12 +487,10 @@ function App() {
               </button>
             ) : (
               <button
+                disabled={busy}
                 onClick={() => {
-                  auth?.auth.signOut({ scope: "local" });
-                  update(initial());
-                  login("");
-                  preview(undefined);
-                  retry.current = null;
+                  clearUser();
+                  void auth?.auth.signOut({ scope: "local" });
                 }}
               >
                 <LogOut />
@@ -462,6 +543,7 @@ function App() {
                   onClick={() =>
                     action(async () => {
                       update(await request());
+                      setSyncFailed(false);
                       return "ok";
                     })
                   }
@@ -515,10 +597,23 @@ function App() {
                 )}
               </div>
             )}
-            <fieldset disabled={busy} key={branch + view + tick}>
+            {syncFailed && (
+              <p role="alert">
+                {t(
+                  "ซิงก์ไม่ได้ ข้อมูลอาจเก่า กดรีเฟรชก่อนทำรายการ",
+                  "Sync unavailable. Refresh before continuing.",
+                )}
+              </p>
+            )}
+            <fieldset
+              disabled={busy || syncFailed}
+              key={JSON.stringify([branch, role, view, tick])}
+            >
               {view === "dashboard" && <Dashboard />}
               {view === "reports" && <Dashboard report />}
-              {view === "pos" && <Pos />}
+              {view === "pos" && (
+                <Pos key={b?.shifts.find((x) => !x.end)?.id ?? "closed"} />
+              )}
               {view === "stock" && <Stock />}
               {view === "parcels" && <Parcels />}
               {view === "finance" && <Finance />}
@@ -548,7 +643,9 @@ function App() {
             {busy ? t("กำลังบันทึก…", "Saving…") : message}
           </div>
         )}
-        {paper && <Paper doc={paper} close={() => preview(undefined)} />}
+        {currentPaper && (
+          <Paper doc={currentPaper} close={() => preview(undefined)} />
+        )}
       </div>
     </AppContext.Provider>
   );
