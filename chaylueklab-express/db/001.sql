@@ -1,0 +1,42 @@
+begin;
+create role express_runtime nologin nosuperuser nobypassrls;
+create schema express;
+revoke all on schema express from public;
+grant usage on schema express to express_runtime;
+create table express.members(actor uuid not null, code text not null, role text not null,
+ primary key(actor,code), check((code='*' and role='Super Admin') or (code<>'*' and role in ('Owner','Manager','Staff','Accountant'))));
+create table express.branches(code text primary key, data jsonb not null check(data->>'code'=code));
+create table express.catalog(id boolean primary key default true check(id), plans jsonb not null);
+create table express.requests(id uuid primary key, actor uuid not null, data jsonb not null);
+create table express.audit(actor uuid not null,id uuid not null, at timestamptz not null,code text not null,kind text not null,digest text not null, primary key(actor,id));
+create index on express.audit(code,at desc);
+create table express.rate(actor uuid primary key, minute bigint not null, hits integer not null);
+create function express.uid() returns uuid language sql stable as $$ select nullif(current_setting('express.actor',true),'')::uuid $$;
+create function express.admin() returns boolean language sql stable security definer set search_path='' as $$
+select exists(select from express.members where code='*' and actor=express.uid() and role='Super Admin') $$;
+create function express.member(branch text) returns boolean language sql stable as $$
+select exists(select from express.members m where m.code=branch and m.actor=express.uid()) $$;
+grant select,insert,update on express.branches,express.requests,express.catalog,express.rate to express_runtime;
+grant select,insert,delete on express.members to express_runtime;
+grant select,insert on express.audit to express_runtime;
+alter table express.members enable row level security;
+alter table express.branches enable row level security;
+alter table express.requests enable row level security;
+alter table express.catalog enable row level security;
+alter table express.audit enable row level security;
+alter table express.rate enable row level security;
+create policy self on express.members for select using(actor=express.uid() or express.admin());
+create policy assign on express.members for insert with check(express.admin() and code<>'*');
+create policy unassign on express.members for delete using(express.admin() and code<>'*');
+create policy branch_read on express.branches for select using(express.admin() or (express.member(code) and (data->>'active')::boolean and (data->>'until')::date >= (now() at time zone 'Asia/Bangkok')::date));
+create policy branch_create on express.branches for insert with check(express.admin());
+create policy branch_write on express.branches for update using(express.admin() or express.member(code)) with check(express.admin() or express.member(code));
+create policy prices on express.catalog for select using(express.uid() is not null);
+create policy pricing on express.catalog for all using(express.admin());
+create policy own_request on express.requests for select using(express.admin() or actor=express.uid());
+create policy submit on express.requests for insert with check(actor=express.uid());
+create policy approve on express.requests for update using(express.admin());
+create policy trace on express.audit for select using(actor=express.uid() or express.admin() or express.member(code));
+create policy log on express.audit for insert with check(actor=express.uid());
+create policy throttle on express.rate for all using(actor=express.uid());
+commit;

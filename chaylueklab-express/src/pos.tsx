@@ -1,0 +1,737 @@
+import { useState } from "react";
+import { ScanBarcode, ShoppingCart, Plus, Minus, Printer } from "lucide-react";
+import {
+  calculate,
+  shiftCash,
+  type Party,
+  type Command,
+  type Receipt,
+  type Order,
+} from "./domain";
+import { registry } from "./carriers";
+import {
+  useShop,
+  Card,
+  money,
+  when,
+  Field,
+  Form,
+  get,
+  baht,
+  Empty,
+  demo,
+} from "./ui";
+import { Sales } from "./dashboard";
+export function Shift() {
+  const { b, t, save } = useShop();
+  const x = b.shifts.find((x) => !x.end);
+  return (
+    <Card
+      title={x ? t("กะเปิดอยู่", "Open shift") : t("เริ่มกะขาย", "Start a shift")}
+      extra={x && <span className="pill">{when(x.start)}</span>}
+    >
+      {x && (
+        <p>
+          {t("เงินสดที่ควรมี", "Expected cash")} <b>{money(shiftCash(b, x.id))}</b>
+        </p>
+      )}
+      <Form
+        key={x?.id ?? "closed"}
+        submit={(d) =>
+          save({ kind: x ? "close" : "open", amount: baht(d.get("cash")) })
+        }
+        action={x ? t("ปิดกะ", "Close shift") : t("เปิดกะ", "Open shift")}
+      >
+        <Field
+          label={
+            x
+              ? t("นับเงินสด (บาท)", "Counted THB")
+              : t("เงินตั้งต้น (บาท)", "Opening THB")
+          }
+          name="cash"
+          mode="cash"
+          value={x ? undefined : 0}
+        />
+      </Form>
+    </Card>
+  );
+}
+export function Pos() {
+  const { b, t, save, preview, s } = useShop();
+  const [parcel, setParcel] = useState(true),
+    [cart, setCart] = useState<Record<string, number>>({}),
+    [bill, setBill] = useState({ packing: 0, fee: 0, discount: 0, tender: 0 });
+  const [receipt, setReceipt] = useState(""),
+    [scan, setScan] = useState(""),
+    [error, setError] = useState("");
+  const latest = s.branches
+    .find((x) => x.code === b.code)
+    ?.sales.find((x) => x.id === receipt);
+  const [size, dimensions] = useState({
+    weight: 0,
+    width: 0,
+    height: 0,
+    length: 0,
+    divisor: 0,
+  });
+  const volume = size.width * size.length * size.height;
+  const shift = b.shifts.find((x) => !x.end);
+  const items = Object.entries(cart)
+    .filter(([, qty]) => qty > 0)
+    .map(([sku, qty]) => ({ sku, qty }));
+  const add = (sku: string, n: number) => {
+    const p = b.products.find((x) => x.sku === sku);
+    const qty = (cart[sku] || 0) + n;
+    if (!p || qty > p.qty || qty < 0) {
+      setError(t("ตรวจสอบ SKU และสต๊อก", "Check SKU and stock"));
+      return;
+    }
+    setCart({ ...cart, [sku]: qty });
+    setError("");
+    setScan("");
+    dimensions({ weight: 0, width: 0, height: 0, length: 0, divisor: 0 });
+  };
+  const total =
+    items.reduce(
+      (n, i) =>
+        n + i.qty * (b.products.find((p) => p.sku === i.sku)?.price ?? 0),
+      0,
+    ) +
+    (parcel ? bill.fee : 0) +
+    bill.packing -
+    bill.discount;
+  async function submit(d: FormData) {
+    const p = parcel
+      ? ({
+          ...Object.fromEntries(d),
+          ...Object.fromEntries(
+            ["weight", "width", "height", "length"].map((k) => [
+              k,
+              Number(d.get(k)),
+            ]),
+          ),
+          cost: baht(d.get("cost")),
+          cod: baht(d.get("cod")),
+          fee: bill.fee,
+        } as unknown as Party)
+      : undefined;
+    const c: Extract<Command, { kind: "sale" }> = {
+      kind: "sale",
+      items,
+      parcel: p,
+      discount: bill.discount,
+      packing: bill.packing,
+      tender: bill.tender,
+    };
+    try {
+      calculate(b, c);
+    } catch {
+      setError(t("กรุณาตรวจสอบยอดและสต๊อก", "Check total and stock"));
+      return;
+    }
+    const id = await save(c);
+    if (id) {
+      setCart({});
+      setReceipt(id);
+      setBill({ packing: 0, fee: 0, discount: 0, tender: 0 });
+      setError("");
+      setScan("");
+      dimensions({ weight: 0, width: 0, height: 0, length: 0, divisor: 0 });
+    }
+    return id;
+  }
+  const input = (key: keyof typeof bill, label: string) => (
+    <label>
+      {label}
+      <input
+        required
+        type="number"
+        min="0"
+        step=".01"
+        name={key}
+        defaultValue="0"
+        onInput={(e) =>
+          setBill({ ...bill, [key]: baht(e.currentTarget.value) })
+        }
+      />
+    </label>
+  );
+  return (
+    <>
+      {!shift ? (
+        <Shift />
+      ) : (
+        <>
+          {latest && (
+            <Card
+              title={
+                t("บันทึกแล้ว • เงินทอน ", "Saved • Change ") +
+                money(latest.tender - latest.total)
+              }
+              extra={
+                <button onClick={() => preview(latest)}>
+                  <Printer />
+                  {t("ใบเสร็จ", "Receipt")}
+                </button>
+              }
+            />
+          )}
+          <div className="flex">
+            <button
+              className={parcel ? "primary" : ""}
+              onClick={() => setParcel(true)}
+            >
+              {t("รับพัสดุ", "Parcel intake")}
+            </button>
+            <button
+              className={!parcel ? "primary" : ""}
+              onClick={() => {
+                setParcel(false);
+                setBill({ ...bill, fee: 0 });
+                dimensions({
+                  weight: 0,
+                  width: 0,
+                  height: 0,
+                  length: 0,
+                  divisor: 0,
+                });
+              }}
+            >
+              {t("ขายสินค้าเท่านั้น", "Products only")}
+            </button>
+            <span className="pill">Manual</span>
+          </div>
+          <form
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && e.target instanceof HTMLInputElement)
+                e.preventDefault();
+            }}
+            onSubmit={async (e) => {
+              e.preventDefault();
+              const f = e.currentTarget;
+              if (await submit(new FormData(f))) f.reset();
+            }}
+          >
+            <div className="posGrid">
+              <div>
+                {parcel && (
+                  <>
+                    <Card title={t("ผู้ส่งและผู้รับ", "Sender & recipient")}>
+                      {["sender", "receiver"].map((k, i) => (
+                        <div className="fields" key={k}>
+                          <Field
+                            name={k}
+                            label={
+                              i ? t("ชื่อผู้รับ", "Recipient") : t("ชื่อผู้ส่ง", "Sender")
+                            }
+                          />
+                          <label>
+                            {t("โทรศัพท์", "Phone")}
+                            <input
+                              type="tel"
+                              required
+                              name={i ? "phone" : "senderPhone"}
+                              pattern="0[0-9]{8,9}"
+                              placeholder="0XXXXXXXXX"
+                            />
+                          </label>
+                          <Field
+                            label={t("ที่อยู่และรหัสไปรษณีย์", "Address & postcode")}
+                            name={i ? "address" : "senderAddress"}
+                          />
+                        </div>
+                      ))}
+                    </Card>
+                    <Card
+                      title={t("รายละเอียดพัสดุ", "Parcel details")}
+                      extra={<ScanBarcode />}
+                    >
+                      <div className="fields">
+                        <Field
+                          name="carrier"
+                          options={registry.map((a) => a.name)}
+                          label={t("บริษัทขนส่ง", "Carrier")}
+                        />
+                        <Field
+                          name="tracking"
+                          optional
+                          label={t("เลขติดตาม (ถ้ามี)", "Tracking (optional)")}
+                          hint={t(
+                            "สแกนหรือกรอกเลขจริง",
+                            "Scan or enter issued number",
+                          )}
+                        />
+                      </div>
+                      <div className="fields">
+                        {["weight", "width", "length", "height"].map((k, i) => (
+                          <label key={k}>
+                            {
+                              [
+                                t("น้ำหนัก kg", "Weight kg"),
+                                t("กว้าง cm", "Width cm"),
+                                t("ยาว cm", "Length cm"),
+                                t("สูง cm", "Height cm"),
+                              ][i]
+                            }
+                            <input
+                              onChange={(e) =>
+                                dimensions({ ...size, [k]: +e.target.value })
+                              }
+                              required
+                              name={k}
+                              type="number"
+                              step=".01"
+                              min=".01"
+                              max="1000"
+                            />
+                          </label>
+                        ))}
+                      </div>
+                      <div className="fields">
+                        <FieldVolume
+                          label={t(
+                            "ตัวหารจากขนส่ง (ถ้ามี)",
+                            "Carrier divisor (optional)",
+                          )}
+                          change={(n) => dimensions({ ...size, divisor: n })}
+                        />
+                        <p>
+                          {volume.toFixed(2)} cm³ ·{" "}
+                          {size.divisor > 0
+                            ? t("น้ำหนักเทียบ ", "Higher weight ") +
+                              Math.max(
+                                size.weight,
+                                volume / size.divisor,
+                              ).toFixed(3)
+                            : size.weight}{" "}
+                          kg
+                        </p>
+                      </div>
+                      <div className="fields">
+                        {input("fee", t("ค่าส่งที่เรียกเก็บ", "Shipping fee"))}
+                        <Field
+                          label={t("ต้นทุนขนส่ง", "Shipping cost")}
+                          mode="cash"
+                          name="cost"
+                        />
+                        <Field
+                          label="COD (THB)"
+                          mode="cash"
+                          name="cod"
+                          value="0"
+                        />
+                      </div>
+                      <small>
+                        {t(
+                          "ใช้ยอดจากเอกสารขนส่งเท่านั้น • COD ไม่รวมในเงินสด",
+                          "Use verified amounts • COD excluded from cash",
+                        )}
+                      </small>
+                    </Card>
+                  </>
+                )}
+                <Card title={t("สินค้าและอุปกรณ์แพ็ก", "Products & packaging")}>
+                  <input
+                    aria-label="SKU"
+                    placeholder={t(
+                      "สแกน SKU แล้วกด Enter",
+                      "Scan SKU and press Enter",
+                    )}
+                    value={scan}
+                    onChange={(e) => setScan(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") add(scan, 1);
+                    }}
+                  />
+                  <div className="fields">
+                    {b.products.map((p) => (
+                      <button
+                        key={p.sku}
+                        disabled={!p.qty}
+                        type="button"
+                        onClick={() => add(p.sku, 1)}
+                      >
+                        <Plus />
+                        {p.name} · {money(p.price)}
+                      </button>
+                    ))}
+                  </div>
+                </Card>
+              </div>
+              <Card
+                style="basket"
+                title={t("สรุปการขาย", "Checkout")}
+                extra={<ShoppingCart />}
+              >
+                {items.map((i) => (
+                  <div key={i.sku} className="line">
+                    {i.sku}
+                    <button
+                      type="button"
+                      className="icon"
+                      onClick={() => add(i.sku, -1)}
+                    >
+                      <Minus />
+                    </button>
+                    × {i.qty}
+                  </div>
+                ))}
+                {parcel && (
+                  <div className="line">
+                    {t("ค่าส่ง", "Shipping")}
+                    <b>{money(bill.fee)}</b>
+                  </div>
+                )}
+                {input("packing", t("ค่าแพ็ก", "Packing fee"))}
+                {input("discount", t("ส่วนลด", "Discount"))}
+                <div className="line">
+                  {t("ยอดสุทธิ", "Total")}
+                  <strong>{money(total)}</strong>
+                </div>
+                {input("tender", t("รับเงินสด", "Cash received"))}
+                <p>
+                  {t("เงินทอน", "Change")} ·{" "}
+                  {money(Math.max(0, bill.tender - total))}
+                </p>
+                {error && <p role="alert">{error}</p>}
+                <button
+                  className="primary"
+                  disabled={bill.tender < total || total < 0}
+                >
+                  {t("ยืนยันการขาย", "Confirm sale")}
+                </button>
+              </Card>
+            </div>
+          </form>
+        </>
+      )}
+      <Sales sales={b.sales.slice(0, 3)} />
+    </>
+  );
+}
+export function Stock() {
+  const { t, b, save, manager } = useShop();
+  return (
+    <>
+      {manager && (
+        <Card title={t("เพิ่มสินค้า", "New product")}>
+          <Form
+            action={t("เพิ่มสินค้า", "Add product")}
+            submit={(d) =>
+              save({
+                kind: "product",
+                sku: get(d, "sku"),
+                name: get(d, "name"),
+                cost: baht(d.get("cost")),
+                price: baht(d.get("price")),
+                qty: Number(d.get("qty")),
+              })
+            }
+          >
+            <Field name="sku" label="SKU" />
+            <Field name="name" label={t("ชื่อ", "Name")} />
+            <Field name="cost" label={t("ทุนต่อชิ้น", "Unit cost")} mode="cash" />
+            <Field name="price" label={t("ราคาขาย", "Price")} mode="cash" />
+            <Field name="qty" label={t("จำนวน", "Quantity")} mode="qty" />
+          </Form>
+        </Card>
+      )}
+      <Card title={t("คงเหลือ", "Inventory")}>
+        {!b.products.length && <Empty />}
+        {b.products.map((p) => (
+          <div className="line" key={p.sku}>
+            <div>
+              <b>
+                {p.name} × {p.qty}
+              </b>
+              <p>
+                {p.sku} · {money(p.price)}
+              </p>
+            </div>
+            {manager && (
+              <Form
+                action={t("รับเข้า", "Restock")}
+                submit={(d) =>
+                  save({ kind: "stock", sku: p.sku, qty: Number(d.get("qty")) })
+                }
+              >
+                <Field mode="qty" name="qty" label={t("จำนวน", "Units")} />
+              </Form>
+            )}
+          </div>
+        ))}
+      </Card>
+    </>
+  );
+}
+export function Finance() {
+  const { b, t, till, finance, save } = useShop();
+  return (
+    <>
+      {till && <Shift />}
+      {finance && (
+        <Card
+          title={t(
+            "บันทึกรายการ • คอมมิชชันไม่นับเป็นเงินสด",
+            "Ledger • commissions excluded from cash",
+          )}
+        >
+          <Form
+            action={t("บันทึก", "Save")}
+            submit={(d) =>
+              save({
+                kind: "ledger",
+                type: get(d, "type") as "income" | "expense" | "commission",
+                amount: baht(d.get("amount")),
+                note: get(d, "note"),
+              })
+            }
+          >
+            <label>
+              {t("ประเภท", "Type")}
+              <select name="type">
+                <option value="income">{t("รายรับ", "Income")}</option>
+                <option value="expense">{t("รายจ่าย", "Expense")}</option>
+                <option value="commission">{t("คอมมิชชัน", "Commission")}</option>
+              </select>
+            </label>
+            <Field label="THB" name="amount" mode="cash" />
+            <Field name="note" label={t("รายละเอียด", "Note")} />
+          </Form>
+          {b.entries.map((e) => (
+            <div className="line" key={e.id}>
+              {when(e.at)} · {e.type} · {e.note}
+              <b>{money(e.amount)}</b>
+            </div>
+          ))}
+        </Card>
+      )}
+      <Card title={t("ประวัติกะ • ผลต่างเงินสด", "Shifts • cash variance")}>
+        {b.shifts.map((x) => (
+          <div key={x.id} className="line">
+            {when(x.start)} — {x.end ? when(x.end) : "…"}{" "}
+            <b>
+              {x.end ? money((x.closing ?? 0) - (x.expected ?? 0)) : "OPEN"}
+            </b>
+          </div>
+        ))}
+      </Card>
+    </>
+  );
+}
+export function Parcels() {
+  const { b, t, till, finance, save, preview } = useShop();
+  const [search, set] = useState(""),
+    [limit, more] = useState(15);
+  const records = b.sales.filter(
+    (r) =>
+      r.parcel &&
+      [
+        r.id,
+        r.parcel.tracking,
+        r.parcel.carrier,
+        r.pickup,
+        r.parcel.receiver,
+      ].some((x) => x?.toLowerCase().includes(search.toLowerCase())),
+  );
+  return (
+    <>
+      <Card
+        title={t("ค้นหาพัสดุในร้าน • บันทึกด้วยมือ", "Local records • manual only")}
+        extra={<ScanBarcode />}
+      >
+        <input
+          type="search"
+          value={search}
+          onChange={(e) => set(e.target.value)}
+          placeholder={t(
+            "เลขติดตาม / รอบรับ / ผู้รับ / บริษัท",
+            "Tracking / pickup batch / recipient / carrier",
+          )}
+        />
+      </Card>
+      {!records.length && <Empty />}
+      {records.slice(0, limit).map((r) => {
+        const p = r.parcel!;
+        return (
+          <Card
+            key={r.id}
+            title={p.carrier + " · " + (p.tracking || "—")}
+            extra={
+              <button onClick={() => preview(r)}>
+                <Printer />#{r.id.slice(0, 8)}
+              </button>
+            }
+          >
+            <p>
+              {when(r.at)} · {p.sender} → {p.receiver} · {p.weight} kg ·{" "}
+              {p.width * p.height * p.length} cm³ · COD {money(p.cod)}
+            </p>
+            <p>
+              {t("รอบรับ", "Pickup")} {r.pickup || "—"} · {t("ตีกลับ", "Return")}{" "}
+              {r.returned || "—"} · {t("กระทบยอด", "Settled")}{" "}
+              {r.settled || "—"}
+            </p>
+            {!r.returned && (
+              <Form
+                action={t("บันทึก", "Record")}
+                submit={(d) =>
+                  save({
+                    kind: "parcel",
+                    id: r.id,
+                    action: get(d, "action") as
+                      "tracking" | "pickup" | "return" | "settle",
+                    reference: get(d, "reference"),
+                  })
+                }
+              >
+                <label>
+                  {t("การจัดการ", "Action")}
+                  <select required name="action">
+                    <option value="">—</option>
+                    {till && !p.tracking && (
+                      <option value="tracking">
+                        {t("เลขติดตาม", "Tracking")}
+                      </option>
+                    )}
+                    {till && p.tracking && !r.pickup && (
+                      <option value="pickup">
+                        {t("รอบรับ", "Pickup batch")}
+                      </option>
+                    )}
+                    {till && !r.settled && (
+                      <option value="return">{t("ตีกลับ", "Return")}</option>
+                    )}
+                    {finance && p.cod > 0 && !r.settled && (
+                      <option value="settle">
+                        {t("กระทบยอด COD", "Settle COD")}
+                      </option>
+                    )}
+                  </select>
+                </label>
+                <Field
+                  label={t("เลขหรือหลักฐานอ้างอิง", "Number or reference")}
+                  name="reference"
+                />
+              </Form>
+            )}
+          </Card>
+        );
+      })}
+      {records.length > limit && (
+        <button onClick={() => more(limit + 15)}>{t("ดูเพิ่ม", "More")}</button>
+      )}
+    </>
+  );
+}
+export function Paper({
+  doc,
+  close,
+}: {
+  doc: Receipt | Order;
+  close: () => void;
+}) {
+  const { t, b } = useShop();
+  const [size, set] = useState("80");
+  return (
+    <div className="overlay">
+      <section className="paper">
+        <div className="flex noPrint">
+          <button onClick={close}>× {t("ปิด", "Close")}</button>
+          {doc.kind === "sale" && (
+            <select
+              aria-label="mm"
+              value={size}
+              onChange={(e) => set(e.target.value)}
+            >
+              <option>58</option>
+              <option>80</option>
+            </select>
+          )}
+          <button className="primary" onClick={() => window.print()}>
+            <Printer />
+            Print / PDF
+          </button>
+        </div>
+        <article style={{ width: doc.kind === "sale" ? size + "mm" : "auto" }}>
+          <h3>CHAYLUEKLAB EXPRESS</h3>
+          {demo && <b>DEMO • {t("เอกสารทดลอง", "Sample")}</b>}
+          <p>{doc.kind === "sale" ? b.name + " · " + b.code : doc.name}</p>
+          {when(doc.at)} ·{" "}
+          {new Date(doc.at).toLocaleDateString("en-GB", {
+            timeZone: "Asia/Bangkok",
+          })}
+          <p>#{doc.id}</p>
+          {doc.kind === "sale" ? (
+            <>
+              <h3>{t("ใบเสร็จรับเงิน", "Receipt")}</h3>
+              {doc.parcel && (
+                <p>
+                  {doc.parcel.carrier} {money(doc.parcel.fee)}
+                  <br />
+                  {doc.parcel.tracking}
+                  <br />
+                  COD {money(doc.parcel.cod)}
+                </p>
+              )}
+              {doc.items.map((i) => (
+                <p key={i.sku}>
+                  {i.name} × {i.qty} {money(i.qty * i.price)}
+                </p>
+              ))}
+              <p>
+                {t("ค่าแพ็ก", "Packing")} {money(doc.packing)} ·{" "}
+                {t("ส่วนลด", "Discount")} {money(doc.discount)}
+              </p>
+              <b>
+                {t("สุทธิ", "Total")} {money(doc.total)}
+              </b>
+              <p>
+                {t("เงินสด", "Cash")} {money(doc.tender)} ·{" "}
+                {t("เงินทอน", "Change")} {money(doc.tender - doc.total)}
+              </p>
+            </>
+          ) : (
+            <>
+              <h3>
+                {doc.type === "quote"
+                  ? t("ใบเสนอราคา", "Quotation")
+                  : doc.type === "order"
+                    ? t("คำสั่งซื้อ", "Order")
+                    : t("ใบสมัคร", "Application")}{" "}
+                • DRAFT
+              </h3>
+              <p>
+                {doc.plan} · {money(doc.price)} · {doc.status}
+              </p>
+              {t(
+                "ราคาวางแผน ยังไม่อนุมัติขาย ห้ามชำระเงิน",
+                "Planning only. No payment due.",
+              )}
+            </>
+          )}
+        </article>
+      </section>
+    </div>
+  );
+}
+
+function FieldVolume({
+  label,
+  change,
+}: {
+  label: string;
+  change: (n: number) => void;
+}) {
+  return (
+    <label>
+      {label}
+      <input
+        type="number"
+        min="1"
+        step="any"
+        onChange={(e) => change(+e.target.value)}
+      />
+    </label>
+  );
+}

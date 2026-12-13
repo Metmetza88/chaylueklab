@@ -1,0 +1,18 @@
+{
+  "linter": {
+    "rules": {
+      "preset": "recommended",
+      "a11y": {
+        "noLabelWithoutControl": "off",
+        "useButtonType": "off",
+        "noSvgWithoutTitle": "off"
+      },
+      "complexity": { "noImportantStyles": "off" },
+      "style": {
+        "useTemplate": "off",
+        "noDescendingSpecificity": "off",
+        "noNonNullAssertion": "off"
+      }
+    }
+  }
+}
