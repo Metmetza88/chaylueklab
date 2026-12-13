@@ -132,6 +132,7 @@ export function project(s: Store, user: string) {
       (g) => g.branch === b.code && g.user === user,
     )?.role;
     if (role !== "Owner") {
+      delete b.drafts;
       b.equipment = "";
       b.contract = "";
       b.setup = 0;

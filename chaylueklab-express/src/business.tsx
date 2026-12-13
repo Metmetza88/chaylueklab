@@ -2,6 +2,9 @@ import { useState } from "react";
 import { Printer, Check, LockKeyhole } from "lucide-react";
 import {
   active,
+  carriers,
+  licenseDays,
+  type Rate,
   roles,
   services,
   day,
@@ -102,8 +105,134 @@ export function BranchForm({
     </Form>
   );
 }
+function BranchRates() {
+  const { b, t, save } = useShop();
+  return (
+    <Card title={t("ราคาหน้าร้านตามน้ำหนัก", "Branch rates by weight")}>
+      <p>
+        {t(
+          "กรอกตามเอกสารขนส่ง • บันทึกค่ายและเพดานน้ำหนักเดิมเพื่อปรับราคา ไม่เปลี่ยนบิลเก่า",
+          "Manual rates. Save the same carrier and weight tier to update future sales.",
+        )}
+      </p>
+      <Form
+        action={t("บันทึกราคาสาขา", "Save branch rate")}
+        submit={(d) =>
+          save({
+            kind: "rate",
+            rate: {
+              carrier: get(d, "carrier") as Rate["carrier"],
+              maxGrams: Number(d.get("maxGrams")),
+              cost: baht(d.get("cost")),
+              fee: baht(d.get("fee")),
+              packing: baht(d.get("packing")),
+              discount: baht(d.get("discount")),
+            },
+          })
+        }
+      >
+        <Field name="carrier" options={carriers} label={t("ขนส่ง", "Carrier")} />
+        <Field
+          name="maxGrams"
+          mode="qty"
+          label={t("ไม่เกิน (กรัม)", "Up to (g)")}
+        />
+        <Field name="cost" mode="cash" label={t("ทุน", "Cost")} />
+        <Field name="fee" mode="cash" label={t("ราคาขาย", "Sale price")} />
+        <Field
+          name="packing"
+          mode="cash"
+          value={0}
+          label={t("ค่าบริการ / แพ็ก", "Service / packing")}
+        />
+        <Field
+          name="discount"
+          mode="cash"
+          value={0}
+          label={t("ส่วนลด", "Discount")}
+        />
+      </Form>
+      {b.rates?.map((r) => (
+        <div className="line" key={r.carrier + r.maxGrams}>
+          <b>
+            {r.carrier} ≤ {r.maxGrams} g
+          </b>
+          {t("ทุน", "Cost")} {money(r.cost)} · {money(r.fee)} +{" "}
+          {money(r.packing)} − {money(r.discount)}
+          <button
+            onClick={() => {
+              if (
+                confirm(
+                  t("เอาราคานี้ออกจากรายการแนะนำ?", "Remove this suggestion?"),
+                )
+              )
+                void save({
+                  kind: "removeRate",
+                  carrier: r.carrier,
+                  maxGrams: r.maxGrams,
+                });
+            }}
+          >
+            {t("เอาออก", "Remove")}
+          </button>
+        </div>
+      ))}
+    </Card>
+  );
+}
+function MonthlyDraft() {
+  const { b, t, s, admin, save } = useShop();
+  const month = day().slice(0, 7);
+  const plan = s.plans.find(
+    (p) => p.name === b.plan && ["Basic", "Pro", "Enterprise"].includes(p.name),
+  );
+  const due = plan && active(b) && !b.drafts?.some((x) => x.month === month);
+  return (
+    <Card title={t("ร่างค่าบริการรายเดือน", "Monthly drafts")}>
+      <p>
+        {t(
+          "สำหรับตรวจสอบเท่านั้น ไม่มีการเรียกเก็บเงิน",
+          "Review only. No payment due.",
+        )}
+      </p>
+      {due && (
+        <div className="line">
+          {month} · {plan.name} · {money(plan.price)}
+          {admin && (
+            <button
+              onClick={() =>
+                save({
+                  kind: "draft",
+                  month,
+                  plan: plan.name,
+                  price: plan.price,
+                })
+              }
+            >
+              {t("บันทึกร่าง", "Save draft")}
+            </button>
+          )}
+        </div>
+      )}
+      {!due && !b.drafts?.length && <Empty />}
+      {b.drafts?.map((d) => (
+        <div key={d.month} className="line">
+          DRAFT · {d.month} · {d.plan} <b>{money(d.price)}</b>
+        </div>
+      ))}
+    </Card>
+  );
+}
 export function Branches() {
-  const { b, t, admin, s, select, save } = useShop();
+  const { b, t, admin, s, select, save, role } = useShop();
+  const [query, search] = useState("");
+  const visible = s.branches
+    .filter((x) =>
+      (x.name + " " + x.code)
+        .toLowerCase()
+        .includes(query.trim().toLowerCase()),
+    )
+    .sort((a, b) => a.until.localeCompare(b.until));
   return (
     <>
       {admin && (
@@ -112,19 +241,44 @@ export function Branches() {
         </Card>
       )}
       <Card title={t("สิทธิ์การใช้งาน", "Licenses")}>
-        {!s.branches.length && <Empty />}
-        {s.branches.map((x) => (
+        <input
+          type="search"
+          aria-label={t("ค้นหาสาขา", "Find branch")}
+          placeholder={t("ค้นหาชื่อหรือรหัสสาขา", "Search name or code")}
+          value={query}
+          onChange={(e) => search(e.target.value)}
+        />
+        {!visible.length && <Empty />}
+        {visible.map((x) => (
           <div key={x.code} className="line">
             <b>
               {x.code} · {x.name}
             </b>
-            {x.plan} / {x.until} · {active(x) ? "Active" : "Inactive"}
+            {x.plan} / {x.until} ·{" "}
+            <span className="pill">
+              {!x.active
+                ? t("ระงับ", "Suspended")
+                : licenseDays(x) < 0
+                  ? t("หมดอายุ", "Expired")
+                  : licenseDays(x) <= 30
+                    ? t(
+                        "เหลือ " + licenseDays(x) + " วัน",
+                        licenseDays(x) + " days left",
+                      )
+                    : t("ใช้งาน", "Active")}
+            </span>
             <button onClick={() => select(x.code)}>
               {x.code === b?.code ? <Check /> : t("เลือก", "Select")}
             </button>
           </div>
         ))}
       </Card>
+      {b && (admin || role === "Owner") && (
+        <div key={b.code}>
+          <MonthlyDraft />
+          {active(b) && <BranchRates />}
+        </div>
+      )}
       {admin && b && (
         <>
           <Card title={b.code + " • " + t("รายละเอียดสาขา", "Branch details")}>

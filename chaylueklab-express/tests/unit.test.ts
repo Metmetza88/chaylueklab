@@ -4,6 +4,8 @@ import { createHmac } from "node:crypto";
 import { verified } from "../server/line";
 import {
   apply,
+  ratesFor,
+  licenseDays,
   summary,
   day,
   shiftCash,
@@ -146,4 +148,46 @@ test("void preserves evidence, reverses stock, COD, gross profit and cash exactl
   run(sale);
   run({ kind: "close", amount: 0 });
   assert.throws(() => run({ ...undo, id: s.branches[0].sales[0].id }));
+});
+
+test("per-branch rate tiers, expiry in Bangkok and immutable monthly draft", () => {
+  let s = seed();
+  const branch = s.branches[0].code;
+  const owner = crypto.randomUUID(),
+    staff = crypto.randomUUID();
+  s.grants.push(
+    { user: owner, branch, role: "Owner" },
+    { user: staff, branch, role: "Staff" },
+  );
+  function run(command: Command, user = demoUser) {
+    s = apply(s, { branch, key: crypto.randomUUID(), command }, user);
+  }
+  const rate = {
+    carrier: "Flash Express" as const,
+    fee: 4800,
+    cost: 3000,
+    packing: 500,
+    discount: 300,
+    maxGrams: 1000,
+  };
+  assert.throws(() => run({ kind: "rate", rate }, staff));
+  run({ kind: "rate", rate }, owner);
+  run({ kind: "rate", rate: { ...rate, maxGrams: 2000, cost: 4500 } }, owner);
+  run({ kind: "rate", rate: { ...rate, cost: 3100 } }, owner);
+  assert.equal(ratesFor(s.branches[0], 1)[0].cost, 3100);
+  assert.equal(ratesFor(s.branches[0], 1.001)[0].cost, 4500);
+  assert.deepEqual(ratesFor(s.branches[0], 3), []);
+  assert.equal(licenseDays(s.branches[0]), 20);
+  const draft = {
+    kind: "draft" as const,
+    month: day().slice(0, 7),
+    plan: "Pro",
+    price: 49900,
+  };
+  assert.throws(() => run(draft, owner));
+  assert.throws(() => run({ ...draft, price: 0 }));
+  run(draft);
+  assert.throws(() => run(draft));
+  run({ kind: "plan", plan: "Pro", price: 100 });
+  assert.equal(s.branches[0].drafts?.[0].price, 49900);
 });

@@ -174,3 +174,31 @@ test("void a mistaken sale and retain its original receipt", async ({
   await expect(p.getByText(/Duplicate bill/)).toBeVisible();
   await expect(p.getByText(/Expected cash/)).toContainText("฿0");
 });
+test("branch rates fill the POS and monthly draft is unique", async ({
+  page: p,
+}) => {
+  await button(p, "Branches").click();
+  await button(p, "Save draft").click();
+  await expect(button(p, "Save draft")).toHaveCount(0);
+  for (const [k, v] of Object.entries({
+    maxGrams: "1000",
+    fee: "48",
+    cost: "30",
+    packing: "5",
+    discount: "3",
+  }))
+    await fill(p, k, v);
+  await button(p, "Save branch rate").click();
+  await expect(
+    p.getByText("J&T Express ≤ 1000 g", { exact: true }),
+  ).toBeVisible();
+  await p.reload();
+  await button(p, "Language").click();
+  await button(p, "New parcel").click();
+  await button(p, "Open shift").click();
+  await fill(p, "weight", "1");
+  await p.locator(".rateChoice").click();
+  await expect(p.locator(".basket")).toContainText("฿50");
+  await expect(p.locator(".basket")).toContainText("฿20");
+  await expect(p.locator("[name=cost]")).toHaveValue("30.00");
+});

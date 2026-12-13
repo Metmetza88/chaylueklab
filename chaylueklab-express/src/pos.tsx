@@ -2,6 +2,8 @@ import { useState } from "react";
 import { ScanBarcode, ShoppingCart, Plus, Minus, Printer } from "lucide-react";
 import {
   canVoid,
+  ratesFor,
+  type Rate,
   calculate,
   shiftCash,
   type Party,
@@ -82,6 +84,25 @@ export function Pos() {
     divisor: 0,
   });
   const volume = size.width * size.length * size.height;
+  const rates = ratesFor(
+    b,
+    Math.max(size.weight, size.divisor > 0 ? volume / size.divisor : 0),
+  );
+  function applyRate(form: HTMLFormElement, rate: Rate) {
+    for (const key of ["fee", "cost", "packing", "discount"] as const) {
+      const input = form.elements.namedItem(key) as HTMLInputElement;
+      input.value = (rate[key] / 100).toFixed(2);
+    }
+    const carrier = form.elements.namedItem("carrier") as HTMLSelectElement;
+    carrier.value = rate.carrier;
+    setBill({
+      ...bill,
+      fee: rate.fee,
+      cost: rate.cost,
+      packing: rate.packing,
+      discount: rate.discount,
+    });
+  }
   const shift = b.shifts.find((x) => !x.end);
   const items = Object.entries(cart)
     .filter(([, qty]) => qty > 0)
@@ -321,6 +342,38 @@ export function Pos() {
                           kg
                         </p>
                       </div>
+                      {!!b.rates?.length && (
+                        <div className="notice">
+                          <b>
+                            {t(
+                              "เปรียบเทียบราคาสาขา • กดเพื่อใช้ราคา",
+                              "Branch comparison • select to apply",
+                            )}
+                          </b>
+                          {!rates.length && (
+                            <p>
+                              {t(
+                                "ไม่มีเรตตามน้ำหนักนี้ กรุณาตรวจเอกสาร",
+                                "No matching tier. Check carrier documents.",
+                              )}
+                            </p>
+                          )}
+                          {rates.map((r) => (
+                            <button
+                              className="rateChoice"
+                              key={r.carrier}
+                              type="button"
+                              onClick={(e) => applyRate(e.currentTarget.form!, r)}
+                            >
+                              {r.carrier} ≤ {r.maxGrams} g · {t("ทุน", "Cost")}{" "}
+                              {money(r.cost)} · {t("สุทธิ", "Net")}{" "}
+                              {money(r.fee + r.packing - r.discount)} ·{" "}
+                              {t("กำไร", "Profit")}{" "}
+                              {money(r.fee + r.packing - r.discount - r.cost)}
+                            </button>
+                          ))}
+                        </div>
+                      )}
                       <div className="fields">
                         {input("fee", t("ค่าส่งที่เรียกเก็บ", "Shipping fee"))}
                         {input("cost", t("ต้นทุนขนส่ง", "Shipping cost"))}

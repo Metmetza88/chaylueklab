@@ -86,8 +86,29 @@ const request = z.object({
   contact: str,
   plan: str,
 });
+const rate = z.object({
+  carrier: z.enum(carriers),
+  maxGrams: z.number().int().positive().max(1000000),
+  cost: cash,
+  fee: cash,
+  packing: cash,
+  discount: cash,
+});
+export type Rate = z.infer<typeof rate>;
 const commands = z.discriminatedUnion("kind", [
   sale,
+  z.object({ kind: z.literal("rate"), rate }),
+  z.object({
+    kind: z.literal("removeRate"),
+    carrier: z.enum(carriers),
+    maxGrams: rate.shape.maxGrams,
+  }),
+  z.object({
+    kind: z.literal("draft"),
+    month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/),
+    plan: str,
+    price: cash,
+  }),
   z.object({ kind: z.literal("void"), id: z.uuid(), reason: str }),
   product,
   z.object({ kind: z.literal("stock"), sku, qty: count }),
@@ -153,6 +174,14 @@ type Product = Omit<z.infer<typeof product>, "kind">;
 type Line = Product;
 export type Branch = z.infer<ReturnType<typeof branchSchema>> & {
   revision?: number;
+  rates?: Rate[];
+  drafts?: {
+    month: string;
+    plan: string;
+    price: number;
+    at: string;
+    id: string;
+  }[];
   products: Product[];
   sales: Receipt[];
   shifts: {
@@ -246,6 +275,21 @@ export function calculate(b: Branch, c: Sale) {
     "ยอดสุทธิไม่ถูกต้อง / Invalid total",
   );
   return { items, total, cost };
+}
+export function ratesFor(b: Branch, kg: number) {
+  if (!Number.isFinite(kg) || kg <= 0) return [];
+  const grams = Math.ceil(kg * 1000 - 1e-7);
+  return carriers
+    .flatMap((carrier) =>
+      (b.rates ?? [])
+        .filter((x) => x.carrier === carrier && x.maxGrams >= grams)
+        .sort((a, b) => a.maxGrams - b.maxGrams)
+        .slice(0, 1),
+    )
+    .sort((a, b) => a.cost - b.cost);
+}
+export function licenseDays(b: Branch, at = Date.now()) {
+  return (Date.parse(b.until) - Date.parse(day(at))) / 86400000;
 }
 export function canVoid(b: Branch, r: Receipt) {
   return (
@@ -359,6 +403,46 @@ export function apply(
         "สาขาถูกระงับหรือหมดอายุ / License inactive",
       );
       switch (c.kind) {
+        case "draft": {
+          ensure(
+            admin &&
+              c.month === day(at).slice(0, 7) &&
+              ["Basic", "Pro", "Enterprise"].includes(b.plan),
+          );
+          ensure(
+            c.plan === b.plan &&
+              c.price === plan(b.plan).price &&
+              !b.drafts?.some((x) => x.month === c.month),
+            "Check draft",
+          );
+          b.drafts ??= [];
+          b.drafts.unshift({
+            month: c.month,
+            plan: b.plan,
+            price: c.price,
+            at,
+            id,
+          });
+          break;
+        }
+        case "removeRate":
+        case "rate": {
+          ensure(admin || role === "Owner");
+          const key = c.kind === "rate" ? c.rate : c;
+          const rates = (b.rates ?? []).filter(
+            (x) => x.carrier !== key.carrier || x.maxGrams !== key.maxGrams,
+          );
+          if (c.kind === "rate") {
+            ensure(
+              c.rate.discount <= c.rate.fee + c.rate.packing &&
+                rates.length < 150,
+              "Check rate",
+            );
+            rates.push(c.rate);
+          } else ensure(rates.length !== b.rates?.length && b.rates);
+          b.rates = rates;
+          break;
+        }
         case "product":
           ensure(manager);
           ensure(

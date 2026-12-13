@@ -1015,3 +1015,10 @@ details {
     font-size: 10px;
   }
 }
+.rateChoice {
+  display: block;
+  width: 100%;
+  text-align: left;
+  white-space: normal;
+  margin-top: 8px;
+}
