@@ -19,6 +19,21 @@ const types: Record<string, string> = {
   png: "image/png",
   webmanifest: "application/manifest+json",
 };
+// No request path, query or host is interpolated into an outbound URL.
+function authTarget(req: IncomingMessage) {
+  switch (req.method + " " + req.url) {
+    case "POST /auth/v1/token?grant_type=password":
+      return "http://127.0.0.1:54121/token?grant_type=password";
+    case "POST /auth/v1/token?grant_type=refresh_token":
+      return "http://127.0.0.1:54121/token?grant_type=refresh_token";
+    case "POST /auth/v1/signup":
+      return "http://127.0.0.1:54121/signup";
+    case "POST /auth/v1/logout?scope=local":
+      return "http://127.0.0.1:54121/logout?scope=local";
+    case "GET /auth/v1/user":
+      return "http://127.0.0.1:54121/user";
+  }
+}
 async function body(req: IncomingMessage) {
   let text = "";
   req.setEncoding("utf8");
@@ -45,8 +60,9 @@ createServer(async (req, res) => {
       await shop(Object.assign(req, { body: parsed }), res);
       return;
     }
-    if (/^\/auth\/v1\/(token|logout|signup|user)(\?.*)?$/.test(path)) {
-      const response = await fetch("http://127.0.0.1:54121" + path.slice(8), {
+    const target = authTarget(req);
+    if (target) {
+      const response = await fetch(target, {
         method: req.method,
         headers: {
           authorization: req.headers.authorization ?? "",

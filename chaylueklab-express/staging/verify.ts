@@ -22,6 +22,15 @@ const browser = await chromium.launch(
     : {},
 );
 try {
+  for (const [method, path] of [
+    ["GET", "token?grant_type=password"],
+    ["POST", "token?grant_type=password&extra=1"],
+    ["POST", "logout?scope=global"],
+    ["POST", "user"],
+  ]) {
+    const response = await fetch(origin + "/auth/v1/" + path, { method });
+    assert.equal(response.status, 404);
+  }
   const login = async (account: string) => {
     const p = await browser.newPage();
     await p.goto(origin);
@@ -91,8 +100,14 @@ try {
   await owner.p.close();
   const again = await login("owner");
   assert.ok(again.state.branches[0].tickets.some((t) => t.note === note));
+  const logout = again.p.waitForResponse((r) =>
+    r.url().includes("/auth/v1/logout"),
+  );
+  await again.p.getByRole("button", { name: "Logout" }).click();
+  assert.ok((await logout).ok());
+  await expect(again.p.getByRole("button", { name: "Sign in" })).toBeVisible();
   console.log(
-    "PASS: GoTrue login / TLS PostgreSQL / branch isolation / duplicate and stale writes / second browser sync / re-login",
+    "PASS: Auth allowlist / GoTrue login and logout / TLS PostgreSQL / branch isolation / duplicate and stale writes / second browser sync / re-login",
   );
 } finally {
   await browser.close();
