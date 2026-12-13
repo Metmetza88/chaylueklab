@@ -35,3 +35,16 @@ The unit tests in the Vercel build do not replace the existing CodeQL workflow.
 Verify the production branch, domain assignment and deployment checks in Vercel;
 the GitHub Pages workflow only gates GitHub Pages. Keep a known working release
 available before changing domain routing. Publish only after preview review.
+
+## Express branch network
+
+The existing POS pilot is in [chaylueklab-express](chaylueklab-express/README.md).
+The parcel desk and automatic branch commissions are in
+[services/express](services/express/README.md). The main website provides the
+`/express/` product page. Its store sign-in link appears when the build receives
+the HTTPS origin of the verified Express store application.
+
+Set `EXPRESS_APP_URL` in the website deployment environment. For GitHub Pages,
+set it as a repository Actions variable. The build publishes only the public
+origin. The Express database, session secrets and onboarding code stay outside
+the public website artifact.

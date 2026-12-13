@@ -285,3 +285,23 @@ body.cinematic-workspace{background:#080909;color:#f8f1e5;background-image:radia
 }
 
 @media(prefers-reduced-motion:reduce){.cinematic-workspace *, .cinematic-workspace *:before,.cinematic-workspace *:after{animation:none!important;transition:none!important;scroll-behavior:auto!important}.cinematic-workspace .btn:active,.cinematic-business-card:hover{transform:none}}
+
+.cinematic-express-link {
+  display: grid;
+  grid-template-columns: 76px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 13px;
+  min-height: 66px;
+  margin-top: 14px;
+  padding-right: 14px;
+  border: 1px solid #b4945c55;
+}
+.cinematic-express-image {
+  align-self: stretch;
+  background: #131d32 url('./express-hero.webp') 83% 53% / 200% auto no-repeat;
+}
+.cinematic-express-link strong,
+.cinematic-express-link small { display: block; }
+.cinematic-express-link strong { color: #f4dfb8; font-size: 15px; line-height: 1.45; }
+.cinematic-express-link small { color: #bbb6a5; font-size: 12px; line-height: 1.55; }
+.cinematic-express-arrow { color: #e4c18a; font-size: 18px; }
