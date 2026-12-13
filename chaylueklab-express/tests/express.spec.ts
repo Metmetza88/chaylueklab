@@ -201,4 +201,6 @@ test("branch rates fill the POS and monthly draft is unique", async ({
   await expect(p.locator(".basket")).toContainText("฿50");
   await expect(p.locator(".basket")).toContainText("฿20");
   await expect(p.locator("[name=cost]")).toHaveValue("30.00");
+  await fill(p, "weight", "2");
+  await expect(p.getByRole("alert")).toContainText("Rate changed");
 });

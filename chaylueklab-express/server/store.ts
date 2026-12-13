@@ -127,6 +127,14 @@ export function project(s: Store, user: string) {
   if (s.grants.some((g) => g.user === user && g.role === "Super Admin"))
     return s;
   const view = structuredClone(s);
+  view.grants = view.grants.filter((g) => g.user === user);
+  view.branches = view.branches.filter((b) =>
+    view.grants.some((g) => g.branch === b.code),
+  );
+  view.orders = view.orders.filter((o) => o.user === user);
+  view.audit = view.audit.filter((a) =>
+    view.branches.some((b) => b.code === a.branch),
+  );
   for (const b of view.branches) {
     const role = s.grants.find(
       (g) => g.branch === b.code && g.user === user,

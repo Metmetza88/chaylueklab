@@ -95,6 +95,7 @@ export function Pos() {
     }
     const carrier = form.elements.namedItem("carrier") as HTMLSelectElement;
     carrier.value = rate.carrier;
+    chooseRate(rate);
     setBill({
       ...bill,
       fee: rate.fee,
@@ -103,6 +104,18 @@ export function Pos() {
       discount: rate.discount,
     });
   }
+  const [chosenRate, chooseRate] = useState<Rate>();
+  const outdated =
+    !!chosenRate &&
+    !rates.some(
+      (r) =>
+        r.carrier === chosenRate.carrier &&
+        r.maxGrams === chosenRate.maxGrams &&
+        r.fee === chosenRate.fee &&
+        r.cost === chosenRate.cost &&
+        r.packing === chosenRate.packing &&
+        r.discount === chosenRate.discount,
+    );
   const shift = b.shifts.find((x) => !x.end);
   const items = Object.entries(cart)
     .filter(([, qty]) => qty > 0)
@@ -136,6 +149,7 @@ export function Pos() {
       0,
     );
   async function submit(d: FormData) {
+    if (outdated) return;
     const p = parcel
       ? ({
           ...Object.fromEntries(d),
@@ -167,6 +181,7 @@ export function Pos() {
     const id = await save(c);
     if (id) {
       setCart({});
+      chooseRate(undefined);
       setReceipt(id);
       setBill({ packing: 0, fee: 0, cost: 0, discount: 0, tender: 0 });
       setError("");
@@ -221,6 +236,7 @@ export function Pos() {
             <button
               className={!parcel ? "primary" : ""}
               onClick={() => {
+                chooseRate(undefined);
                 setParcel(false);
                 setBill({ ...bill, fee: 0, cost: 0 });
                 dimensions({
@@ -342,6 +358,9 @@ export function Pos() {
                           kg
                         </p>
                       </div>
+                      {!demo && (
+                        <SandboxPrices key={JSON.stringify(size)} size={size} />
+                      )}
                       {!!b.rates?.length && (
                         <div className="notice">
                           <b>
@@ -363,7 +382,9 @@ export function Pos() {
                               className="rateChoice"
                               key={r.carrier}
                               type="button"
-                              onClick={(e) => applyRate(e.currentTarget.form!, r)}
+                              onClick={(e) =>
+                                applyRate(e.currentTarget.form!, r)
+                              }
                             >
                               {r.carrier} ≤ {r.maxGrams} g · {t("ทุน", "Cost")}{" "}
                               {money(r.cost)} · {t("สุทธิ", "Net")}{" "}
@@ -460,10 +481,21 @@ export function Pos() {
                   {t("เงินทอน", "Change")} ·{" "}
                   {money(Math.max(0, bill.tender - total))}
                 </p>
+                {outdated && (
+                  <p role="alert">
+                    {t(
+                      "น้ำหนักหรือเรตเปลี่ยน เลือกราคาใหม่หรือยืนยันราคาที่กรอก",
+                      "Rate changed. Select again or confirm manual prices.",
+                    )}
+                    <button type="button" onClick={() => chooseRate(undefined)}>
+                      {t("ใช้ราคาที่กรอกเอง", "Use manual prices")}
+                    </button>
+                  </p>
+                )}
                 {error && <p role="alert">{error}</p>}
                 <button
                   className="primary"
-                  disabled={bill.tender < total || total < 0}
+                  disabled={outdated || bill.tender < total || total < 0}
                 >
                   {t("ยืนยันการขาย", "Confirm sale")}
                 </button>
@@ -855,5 +887,113 @@ function FieldVolume({
         onChange={(e) => change(+e.target.value)}
       />
     </label>
+  );
+}
+
+function SandboxPrices({
+  size,
+}: {
+  size: { weight: number; width: number; height: number; length: number };
+}) {
+  const { quote, t } = useShop();
+  const [status, setStatus] = useState("");
+  const [pending, loading] = useState(false);
+  const [prices, setPrices] = useState<import("./carriers").SandboxPrice[]>([]);
+  const [route, setRoute] = useState<Record<string, string>>({});
+  async function check() {
+    loading(true);
+    setPrices([]);
+    setStatus("");
+    const area = (side: string) =>
+      Object.fromEntries(
+        ["district", "state", "province", "postcode"].map((k) => [
+          k,
+          route[side + k],
+        ]),
+      );
+    try {
+      const rows = await quote({
+        ...size,
+        from: area("from"),
+        to: area("to"),
+        cod: Number(route.cod || 0),
+      });
+      setPrices(rows);
+      if (!rows.length) setStatus(t("ไม่พบราคาที่ใช้ได้", "No eligible rates"));
+    } catch (e) {
+      setStatus(
+        e instanceof Error && e.message.includes("(503)")
+          ? t(
+              "ยังไม่เปิด Sandbox ให้สาขานี้หรือบริการไม่พร้อม",
+              "Sandbox not enabled or unavailable",
+            )
+          : t(
+              "ไม่ได้รับราคา ตรวจที่อยู่ น้ำหนัก ขนาด และการเชื่อมต่อ",
+              "No quote. Check route, weight, dimensions and connection.",
+            ),
+      );
+    } finally {
+      loading(false);
+    }
+  }
+  return (
+    <details>
+      <summary>SHIPPOP · Sandbox</summary>
+      <p>
+        {t(
+          "ใช้ข้อมูลพื้นที่ทดสอบเท่านั้น ไม่ส่งข้อมูลลูกค้า ราคาไม่ลงบิล",
+          "Test areas only. No customer details sent. Quotes do not change sales.",
+        )}
+      </p>
+      <fieldset disabled={pending}>
+        {["from", "to"].map((side) => (
+          <div key={side}>
+            <b>{side === "from" ? t("ต้นทาง", "From") : t("ปลายทาง", "To")}</b>
+            <div className="fields">
+              {["district", "state", "province", "postcode"].map((k, i) => (
+                <label key={k}>
+                  {t(["ตำบล", "อำเภอ", "จังหวัด", "รหัสไปรษณีย์"][i], k)}
+                  <input
+                    maxLength={80}
+                    value={route[side + k] ?? ""}
+                    onChange={(e) => {
+                      setPrices([]);
+                      setStatus("");
+                      setRoute({ ...route, [side + k]: e.target.value });
+                    }}
+                  />
+                </label>
+              ))}
+            </div>
+          </div>
+        ))}
+        <label>
+          Sandbox COD (THB)
+          <input
+            inputMode="numeric"
+            value={route.cod ?? "0"}
+            onChange={(e) => {
+              setPrices([]);
+              setStatus("");
+              setRoute({ ...route, cod: e.target.value });
+            }}
+          />
+        </label>
+        <button
+          type="button"
+          disabled={!size.weight || !size.width || !size.height || !size.length}
+          onClick={check}
+        >
+          {pending ? "…" : t("เช็กราคา Sandbox", "Check Sandbox prices")}
+        </button>
+      </fieldset>
+      <p role="status">{status}</p>
+      {prices.map((x) => (
+        <div className="line" key={x.code}>
+          {x.carrier} ({x.code}) · {money(x.shipping)} + COD {money(x.codFee)}{" "}
+          <b>{money(x.cost)}</b>
+        </div>
+      ))}
+    </details>
   );
 }

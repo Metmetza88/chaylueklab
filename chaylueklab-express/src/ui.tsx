@@ -35,6 +35,9 @@ type Context = {
   go: (p: Page) => void;
   select: (code: string) => void;
   save: (c: Command) => Promise<string | undefined>;
+  quote: (
+    data: Record<string, unknown>,
+  ) => Promise<import("./carriers").SandboxPrice[]>;
   preview: (value: Receipt | Order) => void;
 };
 export const AppContext = createContext<Context | null>(null);

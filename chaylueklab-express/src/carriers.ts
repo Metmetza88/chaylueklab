@@ -30,3 +30,11 @@ export async function compare(p: Party, providers = registry) {
     )
     .sort((a, b) => a.satang - b.satang);
 }
+
+export type SandboxPrice = {
+  code: string;
+  carrier: string;
+  shipping: number;
+  codFee: number;
+  cost: number;
+};

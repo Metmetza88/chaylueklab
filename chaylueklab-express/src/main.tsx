@@ -158,7 +158,7 @@ function App() {
     setSyncFailed(false);
     retry.current = null;
   }
-  async function request(body?: unknown, signal?: AbortSignal) {
+  async function request<T = Store>(body?: unknown, signal?: AbortSignal) {
     const start = generation.current;
     const token = (await auth?.auth.getSession())?.data.session?.access_token;
     const r = await fetch("/api/shop", {
@@ -201,7 +201,7 @@ function App() {
               r.status +
               ")",
       );
-    const result = (await r.json()) as Store;
+    const result = (await r.json()) as T;
     if (start !== generation.current || signal?.aborted)
       throw Error("Cancelled");
     return result;
@@ -434,6 +434,10 @@ function App() {
         go,
         select,
         save,
+        quote: (data) =>
+          request<import("./carriers").SandboxPrice[]>({
+            sandboxPrices: { ...data, branch },
+          }),
         preview,
       }}
     >

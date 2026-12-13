@@ -2,6 +2,11 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import postgres from "postgres";
 import { createClient } from "@supabase/supabase-js";
 import { run, throttle, project, type Query } from "../server/store.ts";
+import {
+  priceQuery,
+  authorizePrice,
+  sandboxPrices,
+} from "../server/shippop.ts";
 import { ZodError } from "zod";
 let pool: ReturnType<typeof postgres> | undefined;
 export default async function shop(
@@ -53,6 +58,38 @@ export default async function shop(
       (!req.body || JSON.stringify(req.body).length > 24000)
     )
       return send(400);
+    if (
+      req.method === "POST" &&
+      req.body &&
+      typeof req.body === "object" &&
+      "sandboxPrices" in req.body
+    ) {
+      const input = priceQuery.parse(req.body.sandboxPrices);
+      const snapshot = await transaction((q) => run(q, user));
+      authorizePrice(
+        snapshot as import("../src/domain.ts").Store,
+        user,
+        input.branch,
+      );
+      const {
+        SHIPPOP_SANDBOX_API_KEY: key,
+        SHIPPOP_SANDBOX_BRANCHES,
+        VERCEL_ENV,
+      } = process.env;
+      if (
+        VERCEL_ENV === "production" ||
+        !key?.trim() ||
+        !SHIPPOP_SANDBOX_BRANCHES?.split(",")
+          .map((x) => x.trim())
+          .includes(input.branch)
+      )
+        return send(503);
+      try {
+        return send(200, await sandboxPrices(input, key));
+      } catch {
+        return send(502);
+      }
+    }
     if (
       req.method === "POST" &&
       !(typeof req.body === "object" && req.body && "revision" in req.body)
