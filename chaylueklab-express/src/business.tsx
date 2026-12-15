@@ -1,3 +1,4 @@
+import { Invite } from "./install";
 import { useState } from "react";
 import { Printer, Check, LockKeyhole } from "lucide-react";
 import {
@@ -296,6 +297,7 @@ export function Branches() {
             />
           </Card>
           <Card title={t("สิทธิ์พนักงาน", "Team access")}>
+            <Invite key={b.code} />
             <Form
               action={t("กำหนดสิทธิ์", "Set role")}
               submit={(d) =>

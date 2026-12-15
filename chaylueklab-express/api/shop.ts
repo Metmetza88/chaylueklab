@@ -41,7 +41,9 @@ export default async function shop(
     if (error || !data.user || data.user.is_anonymous) return send(401);
     const user = data.user.id;
     pool ??= postgres(DATABASE_URL, {
-      ssl: "verify-full",
+      ...(process.env.EXPRESS_LOCAL_SOCKET === "1" && !process.env.VERCEL
+        ? { path: "/var/run/postgresql/.s.PGSQL.5432" }
+        : { ssl: "verify-full" as const }),
       prepare: false,
       max: 2,
       idle_timeout: 10,

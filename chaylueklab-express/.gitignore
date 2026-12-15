@@ -5,3 +5,6 @@ playwright-report/
 .env*
 !.env.example
 dist-local/
+dist-store/
+store/kit/private/
+*.clbackup

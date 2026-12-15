@@ -8,10 +8,12 @@
     "build": "npm run check && vite build",
     "check": "tsc --noEmit",
     "e2e": "playwright test",
-    "lint": "biome lint src server api tests staging",
+    "lint": "biome lint src server api tests staging store",
     "staging:check": "tsx server/check-staging.ts",
     "staging:local": "bash staging/local.sh",
-    "staging:verify": "tsx staging/verify.ts"
+    "staging:verify": "tsx staging/verify.ts",
+    "store:build": "npm run check && node store/build.mjs",
+    "store:verify": "tsx store/verify.ts"
   },
   "keywords": [],
   "author": "",
@@ -37,6 +39,7 @@
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
+    "esbuild": "^0.28.2",
     "prettier": "^3.10.2",
     "sharp": "^0.35.6",
     "tsx": "^4.23.16",
