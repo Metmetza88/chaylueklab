@@ -9,6 +9,8 @@ jobs:
   verify:
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    outputs:
+      artifact-id: ${{ steps.upload.outputs.artifact-id }}
     defaults:
       run:
         working-directory: chaylueklab-express
@@ -80,6 +82,7 @@ jobs:
             docker compose -f "$EXPRESS_QA_DIR/compose.yml" --env-file "$EXPRESS_QA_DIR/private/store.env" exec -T db sh /ops/restore-check.sh
           echo "PASS: extracted ZIP, login, staff, POS, restart and test restore"
       - name: Upload Windows pilot installer
+        id: upload
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: EXPRESS-Store-${{ github.run_id }}-${{ github.run_attempt }}
@@ -90,3 +93,30 @@ jobs:
           if-no-files-found: error
           retention-days: 14
           compression-level: 0
+  verify-windows-package:
+    needs: verify
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - name: Require the exact Linux artifact ID
+        shell: pwsh
+        env:
+          EXPECTED_ARTIFACT_ID: ${{ needs.verify.outputs.artifact-id }}
+        run: |
+          if ($env:EXPECTED_ARTIFACT_ID -notmatch '^\d+$') { throw 'Missing verified artifact ID' }
+      - name: Download verified Linux-built installer
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          artifact-ids: ${{ needs.verify.outputs.artifact-id }}
+          merge-multiple: true
+          path: ${{ runner.temp }}/express-windows-artifact
+      - name: Verify package and launcher on Windows
+        shell: pwsh
+        run: |
+          & ./chaylueklab-express/store/verify-windows.ps1 -ArtifactDir (Join-Path $env:RUNNER_TEMP 'express-windows-artifact')

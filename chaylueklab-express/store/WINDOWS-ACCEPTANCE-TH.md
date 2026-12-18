@@ -1,7 +1,7 @@
 # CHAYLUEKLAB EXPRESS — คู่มือดาวน์โหลดและตรวจรับบน Windows
 
 สำหรับเจ้าของร้าน J&T Home ซอยโรงพยาบาลสตึก • **Pilot เท่านั้น**
-ชุดติดตั้งนี้ไม่ใช่ Production, ไม่ใช่ไฟล์ข้อมูลลูกค้า และยังไม่ผ่านการตรวจรับ Windows จริง
+ชุดติดตั้งนี้ไม่ใช่ Production, ไม่ใช่ไฟล์ข้อมูลลูกค้า และยังต้องตรวจรับบนคอม Windows ของร้านจริง แม้ผลตรวจ ZIP/launcher บน Windows runner ผ่าน
 
 ## 1. ดาวน์โหลดจาก GitHub Actions
 
@@ -12,6 +12,7 @@
 3. ตรวจว่า verify สำเร็จ (สีเขียว) และขั้น Test store packaging rules, Build clean local-store installer,
    Validate ZIP and produce SHA-256, Smoke-test the extracted installer in isolated Linux Docker
    และ Upload Windows pilot installer ผ่านทั้งหมด
+   ตรวจด้วยว่า Job verify-windows-package ผ่าน (ตรวจ SHA-256, แตก ZIP และไฟล์ Start.cmd บน Windows จริง)
 4. ด้านล่างหน้า Run เลือก Artifact ชื่อ EXPRESS-Store-หมายเลขRun-ครั้งที่รัน
    (เก็บไว้ 14 วัน หรือตามข้อจำกัดขององค์กร) แล้วแตก ZIP ชั้นนอกลงโฟลเดอร์ดาวน์โหลดส่วนตัว
 5. ภายในต้องมี EXPRESS-Store.zip, EXPRESS-Store.zip.sha256 และ WINDOWS-ACCEPTANCE-TH.md
@@ -60,7 +61,11 @@ Set-Location -LiteralPath $dest
 Get-Content -LiteralPath '.\BUILD-INFO.json'
 docker version
 docker compose version
+.\Start.cmd --check
 ```
+
+หากคำสั่ง --check ผ่าน จะขึ้น PASS: installer files, Docker Linux engine and Compose v2 are ready
+การตรวจนี้ไม่สร้าง private หรือฐานข้อมูล จากนั้นจึงดับเบิลคลิก Start.cmd เพื่อเริ่มระบบ
 
 ตรวจ checkout_commit ใน BUILD-INFO.json กับ commit ที่ Actions checkout ใน Run
 (สำหรับ pull_request อาจเป็น merge commit ชั่วคราวที่ GitHub สร้างเพื่อทดสอบ ไม่ได้ Merge main)
@@ -102,4 +107,4 @@ Invoke-RestMethod 'http://127.0.0.1:4290/ready'
 บันทึกวันที่, รุ่น Windows, Docker/Compose version, Run ID, checkout commit, SHA-256,
 ผล PASS/FAIL ทั้ง 10 ข้อ และหมายเหตุ (ไม่มีข้อมูลลับ)
 หากพบ FAIL ให้หยุดนำไปใช้งานและแจ้งขั้นตอนที่ล้มเหลว พร้อมข้อความผิดพลาดที่ลบข้อมูลลับแล้ว
-ผล Linux เดิมและผลตรวจ ZIP ไม่ทดแทนผล Windows จริง จึงไม่อนุมัติเปิดขายจนกว่าเจ้าของตรวจรับครบ
+ผล Linux และผลตรวจ ZIP/launcher บน Windows runner ไม่ทดแทนการตรวจ Docker Desktop บนคอมร้านจริง จึงไม่อนุมัติเปิดขายจนกว่าเจ้าของตรวจรับครบ
