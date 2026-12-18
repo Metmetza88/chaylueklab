@@ -1,5 +1,9 @@
 # CHAYLUEKLAB EXPRESS
 
+## ชุดติดตั้งบนคอมร้าน • PR 65
+
+อ่าน [วิธีเริ่มต้น](store/kit/START-HERE-TH.txt) และ [คู่มือเครื่องร้าน](store/README.md) สำหรับชุดติดตั้งในเครื่อง ใช้รหัสเปิดร้านครั้งแรก จากนั้นเจ้าของเชิญพนักงานได้โดยไม่ต้องค้น UUID เอง ข้อกำหนดค่า Supabase ภายนอกในเอกสารเดิมใช้กับโหมด hosted เท่านั้น ห้ามนำข้อมูลจริงใส่ Vercel DEMO
+
 ระบบนำร่องของ WORAMET AI LAB สำหรับ J&T Home ซอยโรงพยาบาลสตึก ใช้ React, TypeScript, Vite, CSS, Vercel Functions และ Supabase Auth กับ PostgreSQL ใช้ภาษาไทยและอังกฤษ เงินบาท และเวลา Asia/Bangkok
 
 **เริ่มทดลองโดยไม่ลงชื่อเข้าใช้** ใช้ Node 24 ในโฟลเดอร์ chaylueklab-express

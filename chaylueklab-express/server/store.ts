@@ -59,11 +59,11 @@ export async function run(q: Query, user: string, raw?: unknown) {
   const json = JSON.stringify;
   if (c.kind === "plan")
     await q(
-      "insert into express.catalog(plans) values($1) on conflict(id) do update set plans=excluded.plans",
+      "insert into express.catalog(plans) values($1::text::jsonb) on conflict(id) do update set plans=excluded.plans",
       [json(next.plans)],
     );
   else if (c.kind === "request")
-    await q("insert into express.requests values($1,$2,$3)", [
+    await q("insert into express.requests values($1,$2,$3::text::jsonb)", [
       input.key,
       user,
       json(next.orders[0]),
@@ -72,16 +72,31 @@ export async function run(q: Query, user: string, raw?: unknown) {
     const b = next.branches.find((x) => x.code === a.branch);
     ensure(b);
     if (c.kind === "branch")
-      await q("insert into express.branches values($1,$2)", [b.code, json(b)]);
+      await q("insert into express.branches values($1,$2::text::jsonb)", [
+        b.code,
+        json(b),
+      ]);
     else if (c.kind !== "grant")
       ensure(
         (
           await q(
-            "update express.branches set data=$2 where code=$1 returning code",
+            "update express.branches set data=$2::text::jsonb where code=$1 returning code",
             [b.code, json(b)],
           )
         ).length,
       );
+    if (c.kind === "packagePaid" && c.referrer) {
+      const receiver = next.branches.find((x) => x.code === c.referrer);
+      ensure(receiver);
+      ensure(
+        (
+          await q(
+            "update express.branches set data=$2::text::jsonb where code=$1 returning code",
+            [receiver.code, json(receiver)],
+          )
+        ).length === 1,
+      );
+    }
     if (c.kind === "grant" || (c.kind === "branch" && c.application)) {
       const actor =
         c.kind === "grant"
@@ -106,7 +121,7 @@ export async function run(q: Query, user: string, raw?: unknown) {
   const changed =
     c.kind === "progress" ? c.id : c.kind === "branch" ? c.application : null;
   if (changed)
-    await q("update express.requests set data=$2 where id=$1", [
+    await q("update express.requests set data=$2::text::jsonb where id=$1", [
       changed,
       json(next.orders.find((o) => o.id === changed)),
     ]);
@@ -139,6 +154,12 @@ export function project(s: Store, user: string) {
     const role = s.grants.find(
       (g) => g.branch === b.code && g.user === user,
     )?.role;
+    if (role === "Accountant") delete b.sandboxJobs;
+    if (role !== "Owner" && role !== "Accountant") {
+      delete b.settlements;
+      delete b.rewards;
+      delete b.paidPackage;
+    } else if (b.paidPackage) delete b.paidPackage.referrer;
     if (role !== "Owner") {
       delete b.drafts;
       b.equipment = "";

@@ -1,0 +1,47 @@
+name: Express Sandbox prices
+on:
+  push:
+    branches: [feature/express-settlements-sandbox]
+    paths:
+      - chaylueklab-express/server/check-shippop.ts
+      - chaylueklab-express/server/shippop.ts
+      - .github/workflows/express-sandbox.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  credentials:
+    if: github.repository == 'Metmetza88/chaylueklab' && (github.ref == 'refs/heads/feature/express-settlements-sandbox' || github.ref == 'refs/heads/main')
+    runs-on: ubuntu-latest
+    outputs:
+      enabled: ${{ steps.check.outputs.enabled }}
+    steps:
+      - id: check
+        env:
+          HAS_KEY: ${{ secrets.SHIPPOP_SANDBOX_API_KEY != '' }}
+        run: |
+          echo "enabled=$HAS_KEY" >> "$GITHUB_OUTPUT"
+          if [ "$HAS_KEY" != true ]; then
+            echo "::warning::BLOCKED - no Sandbox credential available in this repository. Price check skipped."
+            echo "BLOCKED - Sandbox credential unavailable. No network request sent." >> "$GITHUB_STEP_SUMMARY"
+          fi
+  prices:
+    needs: credentials
+    if: needs.credentials.outputs.enabled == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    defaults:
+      run:
+        working-directory: chaylueklab-express
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - run: npm ci --ignore-scripts
+      - name: Read Dev prices only
+        env:
+          SHIPPOP_SANDBOX_API_KEY: ${{ secrets.SHIPPOP_SANDBOX_API_KEY }}
+        run: node_modules/.bin/tsx server/check-shippop.ts

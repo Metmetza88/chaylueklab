@@ -1048,3 +1048,31 @@ details {
     margin: 0;
   }
 }
+.feeGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 315px), 1fr));
+  gap: 16px;
+}
+.feeGrid .card {
+  border-top: 3px solid var(--blue);
+}
+.feeGrid .card + .card {
+  border-top-color: #13ae92;
+}
+.feeGrid strong {
+  font-size: clamp(24px, 3vw, 32px);
+  font-variant-numeric: tabular-nums;
+}
+.feeGrid .card .fields {
+  grid-template-columns: 1fr;
+}
+.storeLogin {background:radial-gradient(ellipse at 50% 30%,#17376a,#07142d 80%);padding:20px}
+.storeLogin .brand{justify-content:center}
+.storeLogin .card{width:min(430px,calc(100vw - 28px));padding:26px}
+.storeLogin h2 {margin:12px 0}
+.storeLogin .card>.flex{justify-content:flex-end;margin-bottom:6px}
+.storeLogin form>button{width:100%;margin-top:10px}
+.storeLogin .card input{font-size:16px}
+.storeLogin small{display:block;margin:10px 0}
+.invitation{padding:16px;background:var(--bg);border-radius:12px;margin-bottom:18px}
+.invitation code{font-size:16px;user-select:all;color:var(--blue);overflow-wrap:anywhere}

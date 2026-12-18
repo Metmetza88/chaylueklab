@@ -13,6 +13,7 @@ export type Page =
   | "parcels"
   | "stock"
   | "finance"
+  | "fees"
   | "reports"
   | "branches"
   | "packages"
@@ -35,6 +36,11 @@ type Context = {
   go: (p: Page) => void;
   select: (code: string) => void;
   save: (c: Command) => Promise<string | undefined>;
+  invite?: (role: string) => Promise<string>;
+  shipment: (
+    data: Record<string, unknown>,
+  ) => Promise<import("./carriers").SandboxJob | { status: string } | Blob>;
+  refreshShop: () => Promise<void>;
   quote: (
     data: Record<string, unknown>,
   ) => Promise<import("./carriers").SandboxPrice[]>;

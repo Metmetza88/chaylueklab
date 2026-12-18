@@ -8,7 +8,9 @@ permissions:
 jobs:
   verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 40
+    outputs:
+      artifact-id: ${{ steps.upload.outputs.artifact-id }}
     defaults:
       run:
         working-directory: chaylueklab-express
@@ -24,3 +26,97 @@ jobs:
       - run: npm audit --omit=dev --audit-level=high
       - run: npx playwright install --with-deps chromium
       - run: npm run e2e
+      - name: Test store packaging rules (synthetic files only)
+        run: python3 -m unittest discover -s store -p 'test_package_store.py' -v
+      - name: Build clean local-store installer
+        run: |
+          set -eu
+          if [ -e dist-store ] || [ -L dist-store ]; then
+            echo "::error::Existing dist-store; refusing to package stale files"
+            exit 1
+          fi
+          if [ -n "$(find . -maxdepth 1 -name '.env*' ! -name '.env.example' -print -quit)" ]; then
+            echo "::error::Unexpected dotenv file; refusing to build"
+            exit 1
+          fi
+          # No inherited VITE_*, carrier keys, deployment settings or DB credentials.
+          env -i PATH="$PATH" HOME="$HOME" CI=true npm run store:build
+      - name: Validate ZIP and produce SHA-256
+        run: |
+          python3 store/package_store.py \
+            --source dist-store \
+            --output "$RUNNER_TEMP/express-store-artifact" \
+            --commit "$(git rev-parse HEAD)"
+          cd "$RUNNER_TEMP/express-store-artifact"
+          sha256sum -c EXPRESS-Store.zip.sha256
+      - name: Smoke-test the extracted installer in isolated Linux Docker
+        shell: bash
+        run: |
+          set -euo pipefail
+          export COMPOSE_PROJECT_NAME="express-pilot-qa-${GITHUB_RUN_ID}"
+          export EXPRESS_QA_DIR="$(mktemp -d "$RUNNER_TEMP/express-store-qa.XXXXXX")"
+          EXPRESS_QA_DIR="$(cd "$EXPRESS_QA_DIR" && pwd -P)"
+          cleanup() {
+            if [ -f "$EXPRESS_QA_DIR/private/store.env" ]; then
+              docker compose --project-name "$COMPOSE_PROJECT_NAME" \
+                -f "$EXPRESS_QA_DIR/compose.yml" \
+                --env-file "$EXPRESS_QA_DIR/private/store.env" down -v --remove-orphans
+            fi
+          }
+          trap cleanup EXIT
+          python3 -m zipfile -e "$RUNNER_TEMP/express-store-artifact/EXPRESS-Store.zip" "$EXPRESS_QA_DIR"
+          test ! -e "$EXPRESS_QA_DIR/private"
+          test ! -e "$EXPRESS_QA_DIR/backups"
+          sh "$EXPRESS_QA_DIR/start.sh"
+          npm run store:verify
+          docker compose -f "$EXPRESS_QA_DIR/compose.yml" --env-file "$EXPRESS_QA_DIR/private/store.env" stop
+          sh "$EXPRESS_QA_DIR/start.sh"
+          npm run store:verify
+          sh "$EXPRESS_QA_DIR/backup.sh"
+          set -- "$EXPRESS_QA_DIR"/backups/*.clbackup
+          if [ "$#" -ne 1 ] || [ ! -s "$1" ]; then
+            echo "::error::Expected one non-empty QA backup"
+            exit 1
+          fi
+          docker compose -f "$EXPRESS_QA_DIR/compose.yml" --env-file "$EXPRESS_QA_DIR/private/store.env" run --rm -T archive unlock < "$1" |
+            docker compose -f "$EXPRESS_QA_DIR/compose.yml" --env-file "$EXPRESS_QA_DIR/private/store.env" exec -T db sh /ops/restore-check.sh
+          echo "PASS: extracted ZIP, login, staff, POS, restart and test restore"
+      - name: Upload Windows pilot installer
+        id: upload
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: EXPRESS-Store-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/express-store-artifact/EXPRESS-Store.zip
+            ${{ runner.temp }}/express-store-artifact/EXPRESS-Store.zip.sha256
+            ${{ runner.temp }}/express-store-artifact/WINDOWS-ACCEPTANCE-TH.md
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 0
+  verify-windows-package:
+    needs: verify
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - name: Require the exact Linux artifact ID
+        shell: pwsh
+        env:
+          EXPECTED_ARTIFACT_ID: ${{ needs.verify.outputs.artifact-id }}
+        run: |
+          if ($env:EXPECTED_ARTIFACT_ID -notmatch '^\d+$') { throw 'Missing verified artifact ID' }
+      - name: Download verified Linux-built installer
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          artifact-ids: ${{ needs.verify.outputs.artifact-id }}
+          merge-multiple: true
+          path: ${{ runner.temp }}/express-windows-artifact
+      - name: Verify package and launcher on Windows
+        shell: pwsh
+        run: |
+          & ./chaylueklab-express/store/verify-windows.ps1 -ArtifactDir (Join-Path $env:RUNNER_TEMP 'express-windows-artifact')
