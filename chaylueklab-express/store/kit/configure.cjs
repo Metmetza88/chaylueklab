@@ -1,6 +1,7 @@
 // Executed by the pinned Node container, with no network.
 const fs = require("node:fs"),
   { randomBytes } = require("node:crypto");
+fs.mkdirSync("/private/quotes", {recursive:true, mode:0o755});
 const destination = "/private/store.env";
 if (!fs.existsSync(destination)) {
   const entries = [

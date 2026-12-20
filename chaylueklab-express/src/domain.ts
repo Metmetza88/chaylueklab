@@ -99,6 +99,10 @@ const bp = z.number().int().min(0).max(10000);
 const reference = str.max(100).transform((x) => x.toUpperCase());
 const commands = z.discriminatedUnion("kind", [
   sale,
+  z.object({
+    kind: z.literal("sandboxMarkup"),
+    amount: cash.positive().nullable(),
+  }),
   z.object({ kind: z.literal("shares"), system: bp, referral: bp }),
   z.object({
     kind: z.literal("packagePaid"),
@@ -190,6 +194,7 @@ type Product = Omit<z.infer<typeof product>, "kind">;
 type Line = Product;
 export type Branch = z.infer<ReturnType<typeof branchSchema>> & {
   revision?: number;
+  sandboxMarkup?: number;
   sandboxAccess?: "price" | "write";
   sandboxJobs?: import("./carriers").SandboxJob[];
   shares?: { system: number; referral: number };
@@ -461,6 +466,12 @@ export function apply(
         "สาขาถูกระงับหรือหมดอายุ / License inactive",
       );
       switch (c.kind) {
+        case "sandboxMarkup": {
+          ensure(admin);
+          if (c.amount === null) delete b.sandboxMarkup;
+          else b.sandboxMarkup = c.amount;
+          break;
+        }
         case "shares": {
           ensure(admin);
           b.shares = { system: c.system, referral: c.referral };

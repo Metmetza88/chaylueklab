@@ -68,6 +68,7 @@ services:
     networks: [private,front]
     volumes:
       - ./app:/app:ro
+      - ./private/quotes:/run/express-quotes:ro
       - socket:/var/run/postgresql:ro
     command: ["node","server.cjs"]
     healthcheck:

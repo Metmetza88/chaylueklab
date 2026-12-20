@@ -55,6 +55,10 @@ class PackageTests(unittest.TestCase):
             self.assertEqual(json.loads(archive.read("BUILD-INFO.json"))["checkout_commit"], "a" * 40)
         self.assertEqual((self.output / pkg.GUIDE).read_bytes(), self.guide.read_bytes())
 
+    def test_reject_embedded_dev_token(self):
+        self.write("app/server.cjs", b"const fixture = 'dv" + b"a" * 90 + b"'")
+        self.reject("Sandbox token")
+
     def test_missing_launcher(self):
         (self.source / "Start.cmd").unlink()
         self.reject("missing required")

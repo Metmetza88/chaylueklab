@@ -28,6 +28,7 @@ MAX_FILE = 64 * 1024 * 1024
 MAX_TOTAL = 128 * 1024 * 1024
 # Heuristics, not a proof that arbitrary embedded data is safe.
 TOKEN_PATTERNS = {
+    "Sandbox token": rb"(?<![A-Za-z0-9])dv[A-Za-z0-9_-]{48,}",
     "private key": rb"-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY-----",
     "GitHub token": rb"(?<![A-Za-z0-9])(?:gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,})",
     "JWT": rb"eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}",

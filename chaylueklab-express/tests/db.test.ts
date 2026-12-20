@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { PGlite } from "@electric-sql/pglite";
-import { identify, run, throttle, type Query } from "../server/store";
+import { identify, project, run, throttle, type Query } from "../server/store";
 import type { Command } from "../src/domain";
 test("PostgreSQL RLS, atomic approvals, idempotency, roles, license suspension, throttle", async () => {
   const pg = new PGlite();
@@ -38,6 +38,12 @@ test("PostgreSQL RLS, atomic approvals, idempotency, roles, license suspension, 
     };
     await cmd(admin, "HQ", { kind: "branch", code: "AA", ...spec });
     await cmd(admin, "AA", { kind: "grant", user: staff, role: "Staff" });
+    const markup = { kind: "sandboxMarkup" as const, amount: 275 };
+    await cmd(admin, "AA", markup);
+    await assert.rejects(cmd(staff, "AA", { ...markup, amount: 1 }));
+    const snapshot = await cmd(staff, "AA");
+    assert.equal(snapshot.branches[0].sandboxMarkup, 275);
+    assert.equal(project(snapshot, staff).branches[0].sandboxMarkup, undefined);
     const o = await cmd(customer, "HQ", {
       kind: "request",
       type: "apply",
@@ -54,6 +60,7 @@ test("PostgreSQL RLS, atomic approvals, idempotency, roles, license suspension, 
       ...spec,
     });
     assert.equal((await cmd(customer, "BB")).grants[0].role, "Owner");
+    assert.equal((await cmd(customer, "BB")).branches[0].sandboxMarkup, undefined);
     assert.equal((await cmd(staff, "AA")).branches.length, 1);
     await cmd(admin, "AA", {
       kind: "packagePaid",

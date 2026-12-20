@@ -6,6 +6,8 @@
 
 ระบบนำร่องของ WORAMET AI LAB สำหรับ J&T Home ซอยโรงพยาบาลสตึก ใช้ React, TypeScript, Vite, CSS, Vercel Functions และ Supabase Auth กับ PostgreSQL ใช้ภาษาไทยและอังกฤษ เงินบาท และเวลา Asia/Bangkok
 
+**ทดลองเทียบราคาจากสตึก** เปิดเมนู เทียบราคาจากสตึก ใน DEMO หรือสร้างตัวอย่างด้วย `npm run build && node portable.mjs --stuek` แล้วเปิด dist/DEMO.html ตั้งส่วนต่างต่อกล่องและกด ตรวจครบ 9 กรณี ดูได้ทั้งมุมผู้ดูแลและมุมร้านสมาชิก ตัวเลขใน DEMO เป็นราคาสมมติ สำหรับชุดติดตั้งจริงให้อ่าน [การเปิดตรวจราคา Sandbox](store/kit/START-HERE-TH.txt) และ [สิทธิ์ราคา](API-INTEGRATION.md) ก่อนใช้งาน
+
 **เริ่มทดลองโดยไม่ลงชื่อเข้าใช้** ใช้ Node 24 ในโฟลเดอร์ chaylueklab-express
 
 ```sh

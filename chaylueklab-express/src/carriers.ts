@@ -34,9 +34,11 @@ export async function compare(p: Party, providers = registry) {
 export type SandboxPrice = {
   code: string;
   carrier: string;
-  shipping: number;
-  codFee: number;
-  cost: number;
+  sell: number | null;
+  // Returned only to the platform administrator.
+  cost?: number;
+  shipping?: number;
+  codFee?: number;
 };
 
 export type SandboxJob = {

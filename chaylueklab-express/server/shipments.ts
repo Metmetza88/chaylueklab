@@ -104,7 +104,7 @@ export async function shipment(
     tx(async (q) => {
       if (fn) await q("select pg_advisory_xact_lock(7100351)");
       const state = (await run(q, user)) as Store;
-      authorizePrice(state, user, branch);
+      ensure(authorizePrice(state, user, branch).admin);
       const b = state.branches.find((x) => x.code === branch)!;
       const jobs = b.sandboxJobs ?? [];
       const current = jobs.find((x) => x.id === id);

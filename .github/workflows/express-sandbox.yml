@@ -5,6 +5,7 @@ on:
     paths:
       - chaylueklab-express/server/check-shippop.ts
       - chaylueklab-express/server/shippop.ts
+      - chaylueklab-express/src/stuek.ts
       - .github/workflows/express-sandbox.yml
   workflow_dispatch:
 permissions:
@@ -19,7 +20,13 @@ jobs:
       - id: check
         env:
           HAS_KEY: ${{ secrets.SHIPPOP_SANDBOX_API_KEY != '' }}
+          OPT_IN: ${{ vars.EXPRESS_SANDBOX_CHECK == 'true' }}
         run: |
+          if [ "$OPT_IN" != true ]; then
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "Sandbox prices disabled. No request sent." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
           echo "enabled=$HAS_KEY" >> "$GITHUB_OUTPUT"
           if [ "$HAS_KEY" != true ]; then
             echo "::warning::BLOCKED - no Sandbox credential available in this repository. Price check skipped."
@@ -44,4 +51,4 @@ jobs:
       - name: Read Dev prices only
         env:
           SHIPPOP_SANDBOX_API_KEY: ${{ secrets.SHIPPOP_SANDBOX_API_KEY }}
-        run: node_modules/.bin/tsx server/check-shippop.ts
+        run: node --import tsx server/check-shippop.ts --sandbox

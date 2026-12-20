@@ -1,6 +1,7 @@
 import { createRoot } from "react-dom/client";
 import { useEffectEvent, useEffect, useRef, useState } from "react";
 import {
+  Scale,
   LayoutDashboard,
   ShoppingCart,
   Package,
@@ -51,6 +52,7 @@ import {
   Services,
   Assistant,
 } from "./business";
+import { Stuek } from "./stuek-view";
 import { Fees } from "./fees";
 import "./style.css";
 import { Activation, localStore } from "./install";
@@ -119,7 +121,9 @@ function App() {
   }, []);
   const [s, update] = useState(load),
     [code, selectCode] = useState(""),
-    [page, navigate] = useState<Page>("dashboard"),
+    [page, navigate] = useState<Page>(
+      demo && location.hash === "#stuek" ? "stuek" : "dashboard",
+    ),
     [paper, preview] = useState<Receipt | Order>(),
     [user, login] = useState(demo ? demoUser : ""),
     [busy, loading] = useState(false),
@@ -334,6 +338,7 @@ function App() {
           t("ขายหน้าร้าน POS", "Point of sale"),
           staff && till,
         ],
+        ["stuek", Scale, t("เทียบราคาจากสตึก", "Stuek rates"), staff && till],
         ["parcels", Package, t("จัดการพัสดุ", "Parcels"), staff],
         ["stock", Boxes, t("สินค้าและสต๊อก", "Inventory"), staff],
         ["finance", Wallet, t("การเงินและกะ", "Cash & shifts"), staff],
@@ -708,6 +713,9 @@ function App() {
               key={JSON.stringify([branch, role, view, tick])}
             >
               {view === "dashboard" && <Dashboard />}
+              {view === "stuek" && (
+                <Stuek key={JSON.stringify([b.code, b.revision, b.sandboxAccess, b.sandboxMarkup, admin])} />
+              )}
               {view === "reports" && <Dashboard report />}
               {view === "pos" && (
                 <Pos key={b?.shifts.find((x) => !x.end)?.id ?? "closed"} />

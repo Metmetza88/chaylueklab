@@ -9,6 +9,7 @@ import type { Store, Branch, Role, Command, Receipt, Order } from "./domain";
 export const demo = import.meta.env.VITE_MODE !== "shop";
 export type Page =
   | "dashboard"
+  | "stuek"
   | "pos"
   | "parcels"
   | "stock"

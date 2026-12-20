@@ -243,3 +243,38 @@ test("record a package and partial referral payout", async ({ page: p }) => {
   await button(p, "Pay referral").click();
   await expect(p.locator(".feeGrid")).toContainText("฿290");
 });
+
+test("Stuek sample: nine cases, correct markup, partner export and no remote price traffic", async ({
+  page: p,
+}) => {
+  const traffic: string[] = [];
+  p.on("request", (r) => {
+    if (/shippop|\/api\/shop/.test(r.url())) traffic.push(r.url());
+  });
+  await button(p, "Stuek rates").click();
+  await fill(p, "markup", "3.25");
+  await button(p, "Save markup").click();
+  await button(p, "Check all 9").click();
+  await expect(p.locator(".stuek-row")).toHaveCount(9);
+  await expect(p.locator(".stuek-grid > div")).toHaveCount(27);
+  await expect(p.locator(".stuek-row").first()).toContainText("฿23.25");
+  await expect(p.locator(".stuek-row").first()).toContainText("Cost ฿20");
+  await button(p, "Preview partner prices").click();
+  await expect(p.locator(".stuek-grid").first()).not.toContainText("Cost");
+  await expect(p.locator(".stuek-settings")).toHaveCount(0);
+  const download = p.waitForEvent("download");
+  await button(p, "CSV").click();
+  const csv = readFileSync(await (await download).path(), "utf8");
+  expect(csv).not.toContain("cost_thb");
+  expect(csv.split(/\r?\n/)).toHaveLength(28);
+  expect(csv).toContain("SIMULATION,31150,10400,0.5,J&T,JNTP,23.25");
+  await p.setViewportSize({ width: 360, height: 850 });
+  expect(
+    await p.evaluate(() => document.documentElement.scrollWidth),
+  ).toBeLessThanOrEqual(360);
+  await p.getByLabel("Destination").selectOption("2");
+  await expect(p.locator(".stuek-row")).toHaveCount(0);
+  await button(p, "Compare rates").click();
+  await expect(p.locator(".stuek-row")).toContainText("90110");
+  expect(traffic).toEqual([]);
+});

@@ -154,7 +154,10 @@ export function project(s: Store, user: string) {
     const role = s.grants.find(
       (g) => g.branch === b.code && g.user === user,
     )?.role;
-    if (role === "Accountant") delete b.sandboxJobs;
+    // Provider costs and the spread are private to the platform.
+    delete b.sandboxMarkup;
+    delete b.sandboxJobs;
+    delete b.sandboxAccess;
     if (role !== "Owner" && role !== "Accountant") {
       delete b.settlements;
       delete b.rewards;

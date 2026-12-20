@@ -12,6 +12,7 @@ import { z } from "zod";
 import { run, type Query } from "../server/store.ts";
 import { day, ensure } from "../src/domain.ts";
 import shop from "../api/shop.ts";
+import { localPriceAccess } from "./quotes.ts";
 
 const origin = "http://127.0.0.1:4290";
 const secret = process.env.ACTIVATION;
@@ -21,6 +22,7 @@ if (
   process.env.EXPRESS_LOCAL_SOCKET !== "1"
 )
   throw Error("Incomplete store installation");
+Object.assign(process.env, localPriceAccess());
 const db = postgres(process.env.DATABASE_URL, {
   path: "/var/run/postgresql/.s.PGSQL.5432",
   max: 4,

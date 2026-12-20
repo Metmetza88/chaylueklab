@@ -1076,3 +1076,18 @@ details {
 .storeLogin small{display:block;margin:10px 0}
 .invitation{padding:16px;background:var(--bg);border-radius:12px;margin-bottom:18px}
 .invitation code{font-size:16px;user-select:all;color:var(--blue);overflow-wrap:anywhere}
+
+.stuek .stuek-settings { padding: 14px; background: var(--bg); border-radius: 12px; margin: 14px 0 }
+.stuek summary { cursor: pointer; font-weight: 620 }
+.stuek .fields { margin: 14px 0 }
+.stuek .stuek-row { margin-top: 20px }
+.stuek-grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 10px; margin-top: 8px }
+.stuek-grid > div { padding: 14px; display: grid; gap: 5px; align-content: start; border-radius: 12px; border: 1px solid var(--line) }
+.stuek-grid strong { font-size: 20px; display: block; overflow-wrap: anywhere }
+.stuek-grid .stuek-best { border-color: var(--blue); background: var(--bg) }
+.stuek-best b:last-child { color: var(--blue) }
+@media(max-width:700px){
+ .stuek .fields, .stuek-grid { grid-template-columns: minmax(0,1fr) }
+ .stuek-grid > div { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px }
+ .stuek-grid strong { font-size: 17px }
+}

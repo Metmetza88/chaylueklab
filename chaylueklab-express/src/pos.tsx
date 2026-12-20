@@ -364,7 +364,14 @@ export function Pos() {
                         </p>
                       </div>
                       {!demo && (
-                        <SandboxPrices key={JSON.stringify(size)} size={size} />
+                        <SandboxPrices
+                          key={JSON.stringify([
+                            size,
+                            b.revision,
+                            b.sandboxAccess,
+                          ])}
+                          size={size}
+                        />
                       )}
                       {!!b.rates?.length && (
                         <div className="notice">
@@ -988,7 +995,7 @@ function SandboxPrices({
 }: {
   size: { weight: number; width: number; height: number; length: number };
 }) {
-  const { quote, t, b, shipment, refreshShop, go } = useShop();
+  const { quote, t, b, shipment, refreshShop, go, admin } = useShop();
   const intent = useRef<{ id: string; input: Record<string, unknown> } | null>(
     null,
   );
@@ -1127,13 +1134,22 @@ function SandboxPrices({
       <p role="status">{status}</p>
       {prices.map((x) => (
         <div className="line" key={x.code}>
-          {x.carrier} ({x.code}) · {money(x.shipping)} + COD {money(x.codFee)}{" "}
-          <b>{money(x.cost)}</b>
-          {b.sandboxAccess === "write" && (
+          {x.carrier} ({x.code})
+          {admin && x.cost !== undefined && (
+            <span>
+              {t("ทุนรวม COD", "Cost incl. COD")} {money(x.cost)}
+            </span>
+          )}
+          <b>
+            {x.sell == null
+              ? t("ยังไม่ตั้งส่วนต่าง", "Markup not set")
+              : t("ราคาสมาชิก ", "Partner price ") + money(x.sell)}
+          </b>
+          {admin && x.cost !== undefined && b.sandboxAccess === "write" && (
             <button
               type="button"
               disabled={pending}
-              onClick={() => book(x.code, x.cost)}
+              onClick={() => book(x.code, x.cost!)}
             >
               {t("จองทดลอง", "Book test")}
             </button>
