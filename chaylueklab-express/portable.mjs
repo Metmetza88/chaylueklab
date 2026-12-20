@@ -25,5 +25,5 @@ writeFileSync("dist/DEMO.html", `<!doctype html>
 <title>CHAYLUEKLAB EXPRESS • DEMO</title>
 <style>${style}</style>
 </head>
-<body style="margin:0"><div id="root"></div><script type="module">${script}</script></body>
+<body style="margin:0"><div id="root"></div>${process.argv.includes("--stuek") ? '<script>if(!location.hash)location.hash="stuek";</script>' : ""}<script type="module">${script}</script></body>
 </html>`);

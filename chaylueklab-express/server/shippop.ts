@@ -34,6 +34,31 @@ export function authorizePrice(s: Store, user: string, branch: string) {
         roleOf(s, branch, user),
       ),
   );
+  return { branch: b, admin: roleOf(s, branch, user) === "Super Admin" };
+}
+
+export function canPublish(markup: number | undefined): markup is number {
+  return (
+    typeof markup === "number" &&
+    Number.isSafeInteger(markup) &&
+    markup > 0 &&
+    markup <= 100000000
+  );
+}
+
+// Never serialize the upstream object to a partner, even if new fields are added.
+export function quoteView(
+  rates: Awaited<ReturnType<typeof sandboxPrices>>,
+  markup: number | undefined,
+  admin: boolean,
+): import("../src/carriers.ts").SandboxPrice[] {
+  ensure(admin || canPublish(markup));
+  return rates.map(({ carrier, code, shipping, codFee, cost }) => {
+    const sell = canPublish(markup) ? cost + markup : null;
+    return admin
+      ? { carrier, code, shipping, codFee, cost, sell }
+      : { carrier, code, sell };
+  });
 }
 
 const codes: Record<string, string> = {
@@ -47,14 +72,14 @@ const codes: Record<string, string> = {
   KRYX: "KEX",
   BEST: "BEST Express",
 };
-const thb = z
+export const thb = z
   .union([z.string(), z.number()])
   .refine((n) => /^\d{1,7}(\.\d{1,2})?$/.test(String(n)))
   .transform((n) => Math.round(Number(n) * 100));
 const rate = z.object({
   courier_code: z.string(),
   available: z.literal(true),
-  price: thb,
+  price: thb.refine((satang) => satang > 0),
   price_cod: thb.optional(),
   price_cod_vat: thb.optional(),
 });
@@ -65,21 +90,8 @@ export async function sandboxPrices(
   send: typeof fetch = fetch,
 ) {
   if (!key.trim()) throw Error("No Sandbox key");
-  const { from, to, weight, width, length, height, cod } =
-    priceQuery.parse(input);
-  const contact = {
-    name: "ทดสอบระบบ ไม่ต้องเข้ารับ",
-    address: "1",
-    tel: "0800000000",
-  };
-  const parcel = {
-    name: "ทดสอบ",
-    weight: Math.round(weight * 1000),
-    width,
-    length,
-    height,
-  };
-  if (!parcel.weight) throw Error("Invalid grams");
+  const shipping = sampleShipment(input);
+  const { cod } = input;
   const res = await send("https://mkpservice.shippop.dev/pricelist/", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -89,10 +101,7 @@ export async function sandboxPrices(
       api_key: key,
       data: {
         0: {
-          from: { ...from, ...contact },
-          to: { ...to, ...contact },
-          parcel,
-          cod_amount: cod,
+          ...shipping,
           showall: 1,
         },
       },
@@ -123,4 +132,28 @@ export async function sandboxPrices(
       ];
     })
     .sort((a, b) => a.cost - b.cost);
+}
+
+export function sampleShipment(input: Query) {
+  const { from, to, weight, width, length, height, cod } =
+    priceQuery.parse(input);
+  const contact = {
+    name: "ทดสอบระบบ ไม่ต้องเข้ารับ",
+    address: "1",
+    tel: "0800000000",
+  };
+  const parcel = {
+    name: "ทดสอบ",
+    weight: Math.round(weight * 1000),
+    width,
+    length,
+    height,
+  };
+  if (!parcel.weight) throw Error("Invalid grams");
+  return {
+    from: { ...from, ...contact },
+    to: { ...to, ...contact },
+    parcel,
+    cod_amount: cod,
+  };
 }

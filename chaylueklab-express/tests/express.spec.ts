@@ -128,6 +128,7 @@ for (const width of [360, 390, 768, 1024, 1440])
       "Cash & shifts",
       "Reports",
       "Branches",
+      "Fees & referrals",
       "Franchise plans",
       "Requests & orders",
       "Services",
@@ -217,4 +218,139 @@ test("branch rates fill the POS and monthly draft is unique", async ({
   await expect(p.locator("[name=cost]")).toHaveValue("30.00");
   await fill(p, "weight", "2");
   await expect(p.getByRole("alert")).toContainText("Rate changed");
+});
+test("record a package and partial referral payout", async ({ page: p }) => {
+  await button(p, "Branches").click();
+  for (const [k, v] of Object.entries({
+    code: "INVITE",
+    name: "Partner",
+    until: "2099-01-01",
+  }))
+    await fill(p, k, v);
+  await button(p, "Create branch").click();
+  await button(p, "Fees & referrals").click();
+  await p.locator('[name="referrer"]').selectOption("INVITE");
+  await fill(p, "amount", "4900");
+  await fill(p, "reference", "TEST-001");
+  p.once("dialog", (d) => d.accept());
+  await button(p, "Record package payment").click();
+  await expect(p.getByText(/INVITE · 10% · ฿490/)).toBeVisible();
+  await p.getByLabel("Branch", { exact: true }).selectOption("INVITE");
+  await expect(p.locator(".feeGrid")).toContainText("฿490");
+  await fill(p, "amount", "200");
+  await fill(p, "reference", "TEST-002");
+  p.once("dialog", (d) => d.accept());
+  await button(p, "Pay referral").click();
+  await expect(p.locator(".feeGrid")).toContainText("฿290");
+});
+
+test("Stuek sample: nine cases, correct markup, partner export and no remote price traffic", async ({
+  page: p,
+}) => {
+  const traffic: string[] = [];
+  p.on("request", (r) => {
+    if (/shippop|\/api\/shop/.test(r.url())) traffic.push(r.url());
+  });
+  await button(p, "Stuek rates").click();
+  await fill(p, "markup", "3.25");
+  await button(p, "Save markup").click();
+  await button(p, "Check all 9").click();
+  await expect(p.locator(".stuek-row")).toHaveCount(9);
+  await expect(p.locator(".stuek-grid > div")).toHaveCount(27);
+  await expect(p.locator(".stuek-row").first()).toContainText("฿23.25");
+  await expect(p.locator(".stuek-row").first()).toContainText("Cost ฿20");
+  await button(p, "Preview partner prices").click();
+  await expect(p.locator(".stuek-grid").first()).not.toContainText("Cost");
+  await expect(p.locator(".stuek-settings")).toHaveCount(0);
+  const download = p.waitForEvent("download");
+  await button(p, "CSV").click();
+  const csv = readFileSync(await (await download).path(), "utf8");
+  expect(csv).not.toContain("cost_thb");
+  expect(csv.split(/\r?\n/)).toHaveLength(28);
+  expect(csv).toContain("SIMULATION,31150,10400,0.5,J&T,JNTP,23.25");
+  await p.setViewportSize({ width: 360, height: 850 });
+  expect(
+    await p.evaluate(() => document.documentElement.scrollWidth),
+  ).toBeLessThanOrEqual(360);
+  await p.getByLabel("Destination").selectOption("2");
+  await expect(p.locator(".stuek-row")).toHaveCount(0);
+  await button(p, "Compare rates").click();
+  await expect(p.locator(".stuek-row")).toContainText("90110");
+  expect(traffic).toEqual([]);
+});
+
+test("postcode results are offline and clear when sender postcode changes", async ({
+  page: p,
+}) => {
+  await p.setViewportSize({ width: 360, height: 830 });
+  const outbound: string[] = [];
+  p.on("request", (r) => outbound.push(r.url()));
+  await button(p, "New parcel").click();
+  await button(p, "Open shift").click();
+  const s = p.getByLabel("Sender postcode", { exact: true }),
+    r = p.getByLabel("Recipient postcode", { exact: true });
+  await s.fill("๓๑๑๕๐");
+  await expect(p.locator(".area-list button")).toHaveCount(16);
+  await button(p, "ต.สตึก อ.สตึก จ.บุรีรัมย์").click();
+  await fill(p, "senderAddress", "18/1");
+  await fill(p, "address", "20 ทดสอบ 10400");
+  await expect(r).toHaveValue("10400");
+  await button(p, "แขวงถนนพญาไท เขตราชเทวี กรุงเทพมหานคร").click();
+  await expect(p.locator("[name=senderAddressFull]")).toHaveValue(
+    "18/1 ต.สตึก อ.สตึก จ.บุรีรัมย์ 31150",
+  );
+  await expect(p.locator("[name=addressFull]")).toHaveValue(
+    "20 ทดสอบ แขวงถนนพญาไท เขตราชเทวี กรุงเทพมหานคร 10400",
+  );
+  await s.fill("99999");
+  await expect(p.locator("[name=senderAddressFull]")).toHaveValue("");
+  await expect(p.getByText("Unknown postcode. Please check it.")).toBeVisible();
+  await expect(p.locator("[name=addressFull]")).toHaveValue(/10400/);
+  expect(
+    await p.evaluate(() => document.documentElement.scrollWidth),
+  ).toBeLessThanOrEqual(360);
+  expect(outbound).toEqual([]);
+});
+test("demo member wallet from first credit to receipt and one refund on mobile", async ({
+  page: p,
+}) => {
+  await p.setViewportSize({ width: 390, height: 844 });
+  await button(p, "Menu").click();
+  await button(p, "Member wallet").click();
+  await button(p, "Start with ฿100 test credit").click();
+  await expect(p.locator(".wallet-balance")).toContainText("฿100");
+  expect(
+    await p.evaluate(() => document.documentElement.scrollWidth),
+  ).toBeLessThanOrEqual(390);
+  await button(p, "Go to checkout").click();
+  await button(p, "Open shift").click();
+  p.once("dialog", (d) => d.accept());
+  await button(p, "Fill sample parcel").click();
+  await expect(p.locator("[name=senderAddressFull]")).toHaveValue(/สตึก.*31150/);
+  await expect(p.locator("[name=addressFull]")).toHaveValue(/วัดเกต.*50000/);
+  await expect(p.locator(".basket")).toContainText("฿77");
+  await fill(p, "weight", "3.1");
+  await expect(button(p, "Confirm sale")).toBeDisabled();
+  await fill(p, "weight", "1");
+  await button(p, "Confirm sale").click();
+  await expect(p.locator(".pos-credit")).toContainText("฿77");
+  await expect(p.getByLabel("Sender postcode", { exact: true })).toHaveValue(
+    "",
+  );
+  await p
+    .locator(".card")
+    .first()
+    .getByRole("button", { name: "Receipt" })
+    .click();
+  await p.getByLabel("mm").selectOption("100");
+  await expect(p.locator("article")).toContainText("สตึก");
+  await expect(p.locator("article")).toContainText("50000");
+  await p.getByText("Void this receipt").click();
+  await fill(p, "reason", "QA");
+  p.once("dialog", (d) => d.accept());
+  await button(p, "Confirm void").click();
+  await expect(p.locator(".pos-credit")).toContainText("฿100");
+  await p.locator(".pos-credit button").click();
+  await expect(p.getByTestId("shipping-profit")).toHaveText("฿0");
+  await expect(p.getByText(/Reversal ·/)).toBeVisible();
 });

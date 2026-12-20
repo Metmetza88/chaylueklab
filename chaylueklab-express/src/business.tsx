@@ -1,3 +1,4 @@
+import { Invite } from "./install";
 import { useState } from "react";
 import { Printer, Check, LockKeyhole } from "lucide-react";
 import {
@@ -105,7 +106,7 @@ export function BranchForm({
     </Form>
   );
 }
-function BranchRates() {
+export function BranchRates() {
   const { b, t, save } = useShop();
   return (
     <Card title={t("ราคาหน้าร้านตามน้ำหนัก", "Branch rates by weight")}>
@@ -296,6 +297,7 @@ export function Branches() {
             />
           </Card>
           <Card title={t("สิทธิ์พนักงาน", "Team access")}>
+            <Invite key={b.code} />
             <Form
               action={t("กำหนดสิทธิ์", "Set role")}
               submit={(d) =>
