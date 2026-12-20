@@ -25,6 +25,7 @@ import {
   baht,
   Empty,
   demo,
+  counter,
 } from "./ui";
 import { CreditWallet } from "./wallet-view";
 import { walletBalance, walletRate } from "./wallet";
@@ -107,6 +108,7 @@ export function Pos() {
     }
     const carrier = form.elements.namedItem("carrier") as HTMLSelectElement;
     carrier.value = rate.carrier;
+    setCarrier(rate.carrier);
     chooseRate(rate);
     setBill({
       ...bill,
@@ -167,6 +169,17 @@ export function Pos() {
       : 0;
   async function submit(d: FormData) {
     if (outdated || blocked) return;
+    if (
+      counter &&
+      parcel &&
+      (bill.fee <= 0 || total < costs) &&
+      !confirm(
+        "ยอดขายเป็นศูนย์หรือต่ำกว่าต้นทุน ตรวจสอบราคาก่อนยืนยันบิล " +
+          money(total) +
+          " อีกครั้ง",
+      )
+    )
+      return;
     if (parcel) {
       for (const name of ["senderAddress", "address"]) {
         const full = get(d, name + "Full");
@@ -319,7 +332,7 @@ export function Pos() {
               {t("ขายสินค้าเท่านั้น", "Products only")}
             </button>
             <span className="pill">
-              {auto ? t("ใช้เครดิต", "Credit") : "Manual"}
+              {auto ? t("ใช้เครดิต", "Credit") : t("บันทึกที่ร้าน", "Manual")}
             </span>
             {demo && auto && !example && (
               <button
@@ -429,7 +442,10 @@ export function Pos() {
                           {t("บริษัทขนส่ง", "Carrier")}
                           <select
                             name="carrier"
-                            onChange={(e) => setCarrier(e.target.value)}
+                            onChange={(e) => {
+                              setCarrier(e.target.value);
+                              chooseRate(undefined);
+                            }}
                           >
                             {registry.map((a) => (
                               <option key={a.name}>{a.name}</option>
@@ -494,7 +510,7 @@ export function Pos() {
                           kg
                         </p>
                       </div>
-                      {!demo && (
+                      {!demo && !counter && (
                         <SandboxPrices
                           key={JSON.stringify([
                             size,
@@ -538,6 +554,41 @@ export function Pos() {
                           ))}
                         </div>
                       )}
+                      {counter &&
+                        auto &&
+                        rate &&
+                        rates
+                          .filter((r) => r.carrier === carrier)
+                          .map((r) => (
+                            <button
+                              type="button"
+                              className="rateChoice"
+                              key={r.carrier}
+                              onClick={(e) => {
+                                const form = e.currentTarget.form!;
+                                for (const key of [
+                                  "fee",
+                                  "packing",
+                                  "discount",
+                                ] as const) {
+                                  const el = form.elements.namedItem(
+                                    key,
+                                  ) as HTMLInputElement;
+                                  el.value = (r[key] / 100).toFixed(2);
+                                }
+                                setBill({
+                                  ...bill,
+                                  fee: r.fee,
+                                  packing: r.packing,
+                                  discount: r.discount,
+                                });
+                              }}
+                            >
+                              ใช้ราคาขายหน้าร้าน{" "}
+                              {money(r.fee + r.packing - r.discount)}{" "}
+                              รวมค่าแพ็กและส่วนลด
+                            </button>
+                          ))}
                       <div className="fields">
                         {input("fee", t("ค่าส่งที่เรียกเก็บ", "Shipping fee"))}
                         {auto ? (
@@ -574,7 +625,10 @@ export function Pos() {
                     value={scan}
                     onChange={(e) => setScan(e.target.value)}
                     onKeyDown={(e) => {
-                      if (e.key === "Enter") add(scan, 1);
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        add(scan, 1);
+                      }
                     }}
                   />
                   <div className="fields">
@@ -681,7 +735,7 @@ export function Pos() {
                     </small>
                   </div>
                 )}
-                {parcel && !auto && (
+                {parcel && !auto && (!counter || sharesOf(b).system > 0) && (
                   <>
                     <div className="line">
                       {t("ค่าระบบ", "System fee")} {sharesOf(b).system / 100}%{" "}
@@ -694,6 +748,21 @@ export function Pos() {
                   </>
                 )}
                 {input("tender", t("รับเงินสด", "Cash received"))}
+                {counter && total > 0 && (
+                  <button
+                    type="button"
+                    className="cc-exact"
+                    onClick={(e) => {
+                      const received = e.currentTarget.form?.elements.namedItem(
+                        "tender",
+                      ) as HTMLInputElement;
+                      received.value = (total / 100).toFixed(2);
+                      setBill({ ...bill, tender: total });
+                    }}
+                  >
+                    รับพอดี {money(total)}
+                  </button>
+                )}
                 <p>
                   {t("เงินทอน", "Change")} ·{" "}
                   {money(Math.max(0, bill.tender - total))}
@@ -879,7 +948,7 @@ export function Parcels() {
   );
   return (
     <>
-      {!demo && till && !!b.sandboxJobs?.length && <SandboxJobs />}
+      {!demo && !counter && till && !!b.sandboxJobs?.length && <SandboxJobs />}
       <Card
         title={t("ค้นหาพัสดุในร้าน • บันทึกด้วยมือ", "Local records • manual only")}
         extra={<ScanBarcode />}

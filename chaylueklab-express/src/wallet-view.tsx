@@ -1,7 +1,17 @@
 import { useState } from "react";
 import { CreditCard } from "lucide-react";
 import { carriers, day, active } from "./domain";
-import { money, when, Card, useShop, Form, Field, get, baht } from "./ui";
+import {
+  counter,
+  money,
+  when,
+  Card,
+  useShop,
+  Form,
+  Field,
+  get,
+  baht,
+} from "./ui";
 import { walletBalance, walletDay } from "./wallet";
 
 export function CreditWallet({ back }: { back?: () => void } = {}) {
@@ -58,12 +68,27 @@ export function CreditWallet({ back }: { back?: () => void } = {}) {
         )}
       </div>
       <p>
-        {t(
-          "เครดิตทดสอบเท่านั้น ไม่มีการรับเงิน โอนเงิน หรือส่งพัสดุจริง",
-          "Test credit only. No deposits, transfers or live shipments.",
-        )}
+        {counter
+          ? t(
+              "สมุดเครดิตภายในร้าน บันทึกเฉพาะยอดที่ตรวจสอบแล้ว ระบบไม่ได้รับเงินหรือโอนเงินผ่านธนาคาร",
+              "Internal ledger. Record verified credits only. No bank transfers.",
+            )
+          : t(
+              "เครดิตทดสอบเท่านั้น ไม่มีการรับเงิน โอนเงิน หรือส่งพัสดุจริง",
+              "Test credit only. No deposits, transfers or live shipments.",
+            )}
       </p>
-      {admin && interactive && first && (
+      {counter && !w?.enabled && (
+        <div className="notice">
+          <b>เริ่มใช้เครดิตสาขา</b>
+          <p>
+            บันทึกยอดที่รับแล้วพร้อมเลขอ้างอิง จากนั้นเพิ่มเรตค่าส่งตามขนส่งและน้ำหนัก
+            แล้วกดเปิดหักอัตโนมัติ
+          </p>
+          <p>ตั้งราคาขายลูกค้าได้ที่เมนูจัดการ หรือกรอกเองตอนรับพัสดุ</p>
+        </div>
+      )}
+      {!counter && admin && interactive && first && (
         <Card title={t("ลองใช้กระเป๋าเงิน", "Try the wallet")}>
           <p>
             {t(
@@ -199,7 +224,7 @@ export function CreditWallet({ back }: { back?: () => void } = {}) {
             <Field
               name="creditRef"
               label={t("เลขอ้างอิงที่ไม่ซ้ำ", "Unique reference")}
-              hint="TEST-001"
+              hint={counter ? "REF-001" : "TEST-001"}
             />
           </Form>
           {warning && <p role="alert">{warning}</p>}
@@ -257,6 +282,7 @@ export function CreditWallet({ back }: { back?: () => void } = {}) {
           <>
             {!first && (
               <button
+                className={counter && !w?.enabled ? "primary" : ""}
                 onClick={() =>
                   save({ kind: "walletMode", enabled: !w?.enabled })
                 }
@@ -266,7 +292,7 @@ export function CreditWallet({ back }: { back?: () => void } = {}) {
                   : t("เปิดหักอัตโนมัติ", "Turn on auto-debit")}
               </button>
             )}
-            <details>
+            <details open={counter && first ? true : undefined}>
               <summary>{t("เพิ่มหรือเปลี่ยนเรต", "Add or replace a rate")}</summary>
               <Form
                 action={t("บันทึกเรต", "Save tariff")}
@@ -274,7 +300,7 @@ export function CreditWallet({ back }: { back?: () => void } = {}) {
                   const cost = baht(d.get("providerCost")),
                     sell = baht(d.get("memberPrice"));
                   const maxGrams = Number(d.get("grams"));
-                  if (!cost || sell < cost || !maxGrams) {
+                  if (!cost || !sell || sell < cost || !maxGrams) {
                     warn(
                       t(
                         "ตรวจน้ำหนักและราคา ราคาสมาชิกต้องไม่น้อยกว่าทุน",

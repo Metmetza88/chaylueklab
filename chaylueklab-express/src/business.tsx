@@ -106,7 +106,7 @@ export function BranchForm({
     </Form>
   );
 }
-function BranchRates() {
+export function BranchRates() {
   const { b, t, save } = useShop();
   return (
     <Card title={t("ราคาหน้าร้านตามน้ำหนัก", "Branch rates by weight")}>

@@ -6,6 +6,7 @@ import {
 } from "react";
 import { Inbox } from "lucide-react";
 import type { Store, Branch, Role, Command, Receipt, Order } from "./domain";
+export const counter = import.meta.env.VITE_COUNTER === "1";
 export const demo = import.meta.env.VITE_MODE !== "shop";
 export type Page =
   | "dashboard"

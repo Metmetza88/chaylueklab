@@ -8,3 +8,5 @@ dist-local/
 dist-store/
 store/kit/private/
 *.clbackup
+
+dist-counter/
