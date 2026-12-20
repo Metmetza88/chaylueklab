@@ -26,6 +26,9 @@ import {
   Empty,
   demo,
 } from "./ui";
+import { CreditWallet } from "./wallet-view";
+import { walletBalance, walletRate } from "./wallet";
+import { AreaPicker } from "./area-picker";
 import { Sales } from "./dashboard";
 export function Shift() {
   const { b, t, save } = useShop();
@@ -62,7 +65,10 @@ export function Shift() {
   );
 }
 export function Pos() {
-  const { b, t, save, preview, s } = useShop();
+  const { b, t, save, preview, s, go } = useShop();
+  const [walletOpen, setWalletOpen] = useState(false);
+  const [carrier, setCarrier] = useState<string>(registry[0].name);
+  const [example, setExample] = useState(false);
   const [parcel, setParcel] = useState(true),
     [cart, setCart] = useState<Record<string, number>>({}),
     [bill, setBill] = useState({
@@ -85,6 +91,10 @@ export function Pos() {
     length: 0,
     divisor: 0,
   });
+  const auto = parcel && !!b.wallet?.enabled;
+  const balance = walletBalance(b);
+  const rate = auto ? walletRate(b, carrier, size.weight) : undefined;
+  const blocked = auto && (!rate || balance < rate.sell);
   const volume = size.width * size.length * size.height;
   const rates = ratesFor(
     b,
@@ -108,6 +118,7 @@ export function Pos() {
   }
   const [chosenRate, chooseRate] = useState<Rate>();
   const outdated =
+    !auto &&
     !!chosenRate &&
     !rates.some(
       (r) =>
@@ -143,18 +154,35 @@ export function Pos() {
     bill.packing -
     bill.discount;
   const costs =
-    (parcel ? bill.cost : 0) +
+    (auto ? (rate?.sell ?? 0) : parcel ? bill.cost : 0) +
     items.reduce(
       (sum, line) =>
         sum +
         line.qty * (b.products.find((p) => p.sku === line.sku)?.cost ?? 0),
       0,
     );
-  const systemFee = parcel
-    ? shareAmount(bill.fee - bill.cost - bill.discount, sharesOf(b).system)
-    : 0;
+  const systemFee =
+    parcel && !auto
+      ? shareAmount(bill.fee - bill.cost - bill.discount, sharesOf(b).system)
+      : 0;
   async function submit(d: FormData) {
-    if (outdated) return;
+    if (outdated || blocked) return;
+    if (parcel) {
+      for (const name of ["senderAddress", "address"]) {
+        const full = get(d, name + "Full");
+        if (!full) {
+          setError(
+            t(
+              "ตรวจรหัสไปรษณีย์ เลือกตำบล และกรอกบ้านเลขที่ให้ครบ",
+              "Check postcode, area selection and house details.",
+            ),
+          );
+          return;
+        }
+        d.set(name, full);
+        d.delete(name + "Full");
+      }
+    }
     const p = parcel
       ? ({
           ...Object.fromEntries(d),
@@ -164,7 +192,7 @@ export function Pos() {
               Number(d.get(k)),
             ]),
           ),
-          cost: baht(d.get("cost")),
+          cost: rate?.sell ?? baht(d.get("cost")),
           cod: baht(d.get("cod")),
           fee: bill.fee,
         } as unknown as Party)
@@ -173,6 +201,7 @@ export function Pos() {
       kind: "sale",
       items,
       parcel: p,
+      ...(rate ? { creditCharge: rate.sell } : {}),
       discount: bill.discount,
       packing: bill.packing,
       tender: bill.tender,
@@ -187,7 +216,10 @@ export function Pos() {
     if (id) {
       setCart({});
       chooseRate(undefined);
+      setWalletOpen(false);
       setReceipt(id);
+      setCarrier(registry[0].name);
+      setExample(false);
       setBill({ packing: 0, fee: 0, cost: 0, discount: 0, tender: 0 });
       setError("");
       setScan("");
@@ -204,7 +236,15 @@ export function Pos() {
         min="0"
         step=".01"
         name={key}
-        defaultValue={key === "cost" ? undefined : "0"}
+        defaultValue={
+          key === "cost"
+            ? undefined
+            : example && key === "fee"
+              ? "35"
+              : example && key === "tender"
+                ? "40"
+                : "0"
+        }
         onInput={(e) =>
           setBill({ ...bill, [key]: baht(e.currentTarget.value) })
         }
@@ -213,6 +253,18 @@ export function Pos() {
   );
   return (
     <>
+      <div className="flex pos-credit">
+        <button
+          aria-expanded={walletOpen}
+          onClick={() => (shift ? setWalletOpen(!walletOpen) : go("wallet"))}
+        >
+          {t("เครดิตร้านสมาชิก", "Member wallet")} · {money(balance)}
+        </button>
+        {auto && (
+          <small>{t("หักอัตโนมัติเมื่อยืนยันบิล", "Auto-debit at checkout")}</small>
+        )}
+      </div>
+      {walletOpen && <CreditWallet back={() => setWalletOpen(false)} />}
       {!shift ? (
         <Shift />
       ) : (
@@ -243,7 +295,18 @@ export function Pos() {
               onClick={() => {
                 chooseRate(undefined);
                 setParcel(false);
-                setBill({ ...bill, fee: 0, cost: 0 });
+                setExample(false);
+                if (example) {
+                  setBill({
+                    fee: 0,
+                    cost: 0,
+                    packing: 0,
+                    tender: 0,
+                    discount: 0,
+                  });
+                }
+                setCarrier(registry[0].name);
+                if (!example) setBill({ ...bill, fee: 0, cost: 0 });
                 dimensions({
                   weight: 0,
                   width: 0,
@@ -255,9 +318,50 @@ export function Pos() {
             >
               {t("ขายสินค้าเท่านั้น", "Products only")}
             </button>
-            <span className="pill">Manual</span>
+            <span className="pill">
+              {auto ? t("ใช้เครดิต", "Credit") : "Manual"}
+            </span>
+            {demo && auto && !example && (
+              <button
+                type="button"
+                onClick={() => {
+                  if (
+                    !confirm(
+                      t(
+                        "กรอกข้อมูลตัวอย่างแทนข้อมูลในบิลนี้?",
+                        "Replace this draft with a sample parcel?",
+                      ),
+                    )
+                  )
+                    return;
+                  setCart({});
+                  setError("");
+                  chooseRate(undefined);
+                  setScan("");
+                  setBill({
+                    fee: 3500,
+                    cost: 0,
+                    packing: 0,
+                    discount: 0,
+                    tender: 4000,
+                  });
+                  setCarrier(registry[0].name);
+                  dimensions({
+                    weight: 1,
+                    width: 15,
+                    height: 10,
+                    length: 20,
+                    divisor: 0,
+                  });
+                  setExample(true);
+                }}
+              >
+                {t("กรอกพัสดุตัวอย่าง", "Fill sample parcel")}
+              </button>
+            )}
           </div>
           <form
+            key={String(example) + receipt}
             onKeyDown={(e) => {
               if (e.key === "Enter" && e.target instanceof HTMLInputElement)
                 e.preventDefault();
@@ -274,9 +378,16 @@ export function Pos() {
                   <>
                     <Card title={t("ผู้ส่งและผู้รับ", "Sender & recipient")}>
                       {["sender", "receiver"].map((k, i) => (
-                        <div className="fields" key={k}>
+                        <div className="fields contact-block" key={k}>
                           <Field
                             name={k}
+                            value={
+                              example
+                                ? i
+                                  ? "ผู้รับทดสอบ"
+                                  : "ผู้ส่งทดสอบ"
+                                : undefined
+                            }
                             label={
                               i ? t("ชื่อผู้รับ", "Recipient") : t("ชื่อผู้ส่ง", "Sender")
                             }
@@ -287,12 +398,23 @@ export function Pos() {
                               type="tel"
                               required
                               name={i ? "phone" : "senderPhone"}
+                              defaultValue={example ? "0000000000" : undefined}
                               pattern="0[0-9]{8,9}"
                               placeholder="0XXXXXXXXX"
                             />
                           </label>
-                          <Field
-                            label={t("ที่อยู่และรหัสไปรษณีย์", "Address & postcode")}
+                          <AreaPicker
+                            key={receipt + "-" + k}
+                            initial={
+                              example
+                                ? i
+                                  ? "2 ต.วัดเกต อ.เมืองเชียงใหม่ จ.เชียงใหม่ 50000"
+                                  : "1 ต.สตึก อ.สตึก จ.บุรีรัมย์ 31150"
+                                : undefined
+                            }
+                            title={
+                              i ? t("ผู้รับ", "Recipient") : t("ผู้ส่ง", "Sender")
+                            }
                             name={i ? "address" : "senderAddress"}
                           />
                         </div>
@@ -303,11 +425,17 @@ export function Pos() {
                       extra={<ScanBarcode />}
                     >
                       <div className="fields">
-                        <Field
-                          name="carrier"
-                          options={registry.map((a) => a.name)}
-                          label={t("บริษัทขนส่ง", "Carrier")}
-                        />
+                        <label>
+                          {t("บริษัทขนส่ง", "Carrier")}
+                          <select
+                            name="carrier"
+                            onChange={(e) => setCarrier(e.target.value)}
+                          >
+                            {registry.map((a) => (
+                              <option key={a.name}>{a.name}</option>
+                            ))}
+                          </select>
+                        </label>
                         <Field
                           name="tracking"
                           optional
@@ -330,6 +458,9 @@ export function Pos() {
                               ][i]
                             }
                             <input
+                              defaultValue={
+                                example ? [1, 15, 20, 10][i] : undefined
+                              }
                               onChange={(e) =>
                                 dimensions({ ...size, [k]: +e.target.value })
                               }
@@ -373,7 +504,7 @@ export function Pos() {
                           size={size}
                         />
                       )}
-                      {!!b.rates?.length && (
+                      {!auto && !!b.rates?.length && (
                         <div className="notice">
                           <b>
                             {t(
@@ -409,7 +540,14 @@ export function Pos() {
                       )}
                       <div className="fields">
                         {input("fee", t("ค่าส่งที่เรียกเก็บ", "Shipping fee"))}
-                        {input("cost", t("ต้นทุนขนส่ง", "Shipping cost"))}
+                        {auto ? (
+                          <label>
+                            {t("หักเครดิตร้าน", "Wallet debit")}
+                            <output>{rate ? money(rate.sell) : "—"}</output>
+                          </label>
+                        ) : (
+                          input("cost", t("ต้นทุนขนส่ง", "Shipping cost"))
+                        )}
                         <Field
                           label="COD (THB)"
                           mode="cash"
@@ -488,7 +626,62 @@ export function Pos() {
                   {t("กำไรขั้นต้น", "Gross profit")}
                   <b className="pill">{money(total - costs)}</b>
                 </div>
-                {parcel && (
+                {auto && (
+                  <div className="notice">
+                    <b>
+                      {t("เครดิตก่อนหัก", "Credit before")} {money(balance)}
+                    </b>
+                    {!rate ? (
+                      <p role="status">
+                        {size.weight
+                          ? t(
+                              "ไม่พบเรตเครดิตสำหรับน้ำหนักหรือขนส่งนี้",
+                              "No wallet rate for this carrier and weight",
+                            )
+                          : t(
+                              "กรอกน้ำหนักเพื่อคำนวณค่าส่ง",
+                              "Enter actual weight to calculate the debit",
+                            )}
+                      </p>
+                    ) : (
+                      <>
+                        <div className="line">
+                          {t("หักค่าส่ง", "Wallet debit")}{" "}
+                          <b>{money(rate.sell)}</b>
+                        </div>
+                        {blocked ? (
+                          <p role="alert">
+                            {t("เครดิตไม่พอ ขาดอีก ", "Insufficient credit by ")}
+                            {money(rate.sell - balance)}
+                          </p>
+                        ) : (
+                          <div className="line">
+                            {t("เครดิตหลังหัก", "Remaining credit")}{" "}
+                            <strong>{money(balance - rate.sell)}</strong>
+                          </div>
+                        )}
+                      </>
+                    )}
+                    {blocked && rate && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setWalletOpen(true);
+                          window.scrollTo(0, 0);
+                        }}
+                      >
+                        {t("ตรวจยอดและเติมเครดิต", "Check wallet")}
+                      </button>
+                    )}
+                    <small>
+                      {t(
+                        "คิดตามน้ำหนักจริง ไม่รวม COD และค่าแพ็ก",
+                        "Actual weight only. No COD or packing debit.",
+                      )}
+                    </small>
+                  </div>
+                )}
+                {parcel && !auto && (
                   <>
                     <div className="line">
                       {t("ค่าระบบ", "System fee")} {sharesOf(b).system / 100}%{" "}
@@ -519,7 +712,9 @@ export function Pos() {
                 {error && <p role="alert">{error}</p>}
                 <button
                   className="primary"
-                  disabled={outdated || bill.tender < total || total < 0}
+                  disabled={
+                    blocked || outdated || bill.tender < total || total < 0
+                  }
                 >
                   {t("ยืนยันการขาย", "Confirm sale")}
                 </button>
@@ -935,6 +1130,12 @@ export function Paper({
         {doc.kind === "sale" && manager && canVoid(b, doc) && (
           <details className="noPrint">
             <summary>{t("ยกเลิกบิลในกะนี้", "Void this receipt")}</summary>
+            {doc.creditCharge && (
+              <p>
+                {t("คืนเครดิตสาขาอัตโนมัติ ", "Automatic credit reversal ")}
+                {money(doc.creditCharge)}
+              </p>
+            )}
             <p>
               {t(
                 "คืนสินค้าเข้าสต๊อกและลดยอดเงินสด กรุณาคืนเงินสดให้ลูกค้าด้วยตนเอง",
@@ -1087,22 +1288,21 @@ function SandboxPrices({
         {["from", "to"].map((side) => (
           <div key={side}>
             <b>{side === "from" ? t("ต้นทาง", "From") : t("ปลายทาง", "To")}</b>
-            <div className="fields">
-              {["district", "state", "province", "postcode"].map((k, i) => (
-                <label key={k}>
-                  {t(["ตำบล", "อำเภอ", "จังหวัด", "รหัสไปรษณีย์"][i], k)}
-                  <input
-                    maxLength={80}
-                    value={route[side + k] ?? ""}
-                    onChange={(e) => {
-                      setPrices([]);
-                      setStatus("");
-                      setRoute({ ...route, [side + k]: e.target.value });
-                    }}
-                  />
-                </label>
-              ))}
-            </div>
+            <AreaPicker
+              title={side === "from" ? t("ต้นทาง", "From") : t("ปลายทาง", "To")}
+              onArea={(a) => {
+                setPrices([]);
+                setStatus("");
+                intent.current = null;
+                setRoute((prev) => ({
+                  ...prev,
+                  [side + "postcode"]: a.zipcode,
+                  [side + "district"]: a.subdistrict,
+                  [side + "state"]: a.district,
+                  [side + "province"]: a.province,
+                }));
+              }}
+            />
           </div>
         ))}
         <label>
@@ -1121,6 +1321,11 @@ function SandboxPrices({
           type="button"
           disabled={
             !b.sandboxAccess ||
+            ["from", "to"].some((s) =>
+              ["district", "state", "province", "postcode"].some(
+                (k) => !route[s + k]?.trim(),
+              ),
+            ) ||
             !size.weight ||
             !size.width ||
             !size.height ||

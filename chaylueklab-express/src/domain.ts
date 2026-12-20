@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { walletBalance, walletRate, type Wallet } from "./wallet.ts";
 export const carriers = [
   "J&T Express",
   "Flash Express",
@@ -57,6 +58,7 @@ const parcel = z.object({
 const sale = z.object({
   kind: z.literal("sale"),
   parcel: parcel.optional(),
+  creditCharge: cash.positive().optional(),
   items: z.array(z.object({ sku, qty: count })).max(80),
   packing: cash,
   discount: cash,
@@ -97,8 +99,34 @@ const rate = z.object({
 export type Rate = z.infer<typeof rate>;
 const bp = z.number().int().min(0).max(10000);
 const reference = str.max(100).transform((x) => x.toUpperCase());
+const creditRate = z
+  .object({
+    carrier: z.enum(carriers),
+    maxGrams: rate.shape.maxGrams,
+    sell: cash.positive(),
+    cost: cash.positive(),
+  })
+  .refine((r) => r.sell >= r.cost, "Member tariff below provider cost");
 const commands = z.discriminatedUnion("kind", [
   sale,
+  z.object({ kind: z.literal("walletRate"), rate: creditRate }),
+  z.object({ kind: z.literal("walletMode"), enabled: z.boolean() }),
+  z.object({
+    kind: z.literal("walletTopup"),
+    amount: cash.positive(),
+    reference,
+    initialRates: z.array(creditRate).min(1).max(30).optional(),
+  }),
+  z.object({
+    kind: z.literal("walletRequest"),
+    amount: cash.positive(),
+    reference,
+  }),
+  z.object({
+    kind: z.literal("walletReview"),
+    request: z.uuid(),
+    approve: z.boolean(),
+  }),
   z.object({
     kind: z.literal("sandboxMarkup"),
     amount: cash.positive().nullable(),
@@ -194,6 +222,7 @@ type Product = Omit<z.infer<typeof product>, "kind">;
 type Line = Product;
 export type Branch = z.infer<ReturnType<typeof branchSchema>> & {
   revision?: number;
+  wallet?: Wallet;
   sandboxMarkup?: number;
   sandboxAccess?: "price" | "write";
   sandboxJobs?: import("./carriers").SandboxJob[];
@@ -466,6 +495,103 @@ export function apply(
         "สาขาถูกระงับหรือหมดอายุ / License inactive",
       );
       switch (c.kind) {
+        case "walletMode":
+        case "walletRate":
+        case "walletTopup":
+        case "walletRequest":
+        case "walletReview": {
+          ensure(
+            admin ||
+              (c.kind === "walletRequest" &&
+                (role === "Owner" || role === "Manager")),
+          );
+          b.wallet ??= {
+            enabled: false,
+            rates: [],
+            movements: [],
+            requests: [],
+          };
+          const w = b.wallet;
+          if (c.kind === "walletMode") {
+            ensure(!c.enabled || w.rates.length > 0);
+            w.enabled = c.enabled;
+            break;
+          }
+          if (c.kind === "walletRate") {
+            const r = c.rate;
+            w.rates = w.rates.filter(
+              (x) => x.carrier !== r.carrier || x.maxGrams !== r.maxGrams,
+            );
+            ensure(w.rates.length < 150);
+            w.rates.push(r);
+            break;
+          }
+          if (c.kind === "walletRequest") {
+            ensure(
+              !w.requests.some(
+                (x) =>
+                  x.id === id ||
+                  (x.reference === c.reference && x.status !== "declined"),
+              ) &&
+                !w.movements.some((m) => m.reference === c.reference) &&
+                w.requests.filter((x) => x.status === "pending").length < 50,
+              "ตรวจเลขอ้างอิงและรายการรออนุมัติ / Check requests",
+            );
+            w.requests.unshift({
+              id,
+              at,
+              amount: c.amount,
+              reference: c.reference,
+              status: "pending",
+            });
+            break;
+          }
+          let ref: string;
+          let amount: number;
+          if (c.kind === "walletReview") {
+            const request = w.requests.find((x) => x.id === c.request);
+            ensure(request && request.status === "pending");
+            request.status = c.approve ? "approved" : "declined";
+            if (!c.approve) break;
+            amount = request.amount;
+            ref = request.reference;
+          } else {
+            if (c.initialRates) {
+              ensure(
+                !w.rates.length &&
+                  new Set(
+                    c.initialRates.map((r) => r.carrier + "/" + r.maxGrams),
+                  ).size === c.initialRates.length,
+              );
+              w.rates = c.initialRates;
+              w.enabled = true;
+            }
+            ref = c.reference;
+            amount = c.amount;
+          }
+          ensure(
+            !s.branches.some(
+              (x) =>
+                x.wallet?.movements.some((m) => m.reference === ref) ||
+                (x.code === b.code &&
+                  x.wallet?.requests.some(
+                    (q) => q.status === "pending" && q.reference === ref,
+                  )) ||
+                x.paidPackage?.reference === ref ||
+                x.settlements?.some((r) => r.reference === ref),
+            ),
+            "เลขอ้างอิงซ้ำ / Duplicate reference",
+          );
+          ensure(Number.isSafeInteger(walletBalance(b) + amount));
+          w.movements.unshift({
+            id,
+            at,
+            kind: "credit",
+            delta: amount,
+            reference: ref,
+          });
+          break;
+        }
         case "sandboxMarkup": {
           ensure(admin);
           if (c.amount === null) delete b.sandboxMarkup;
@@ -483,6 +609,7 @@ export function apply(
           ensure(
             !s.branches.some(
               (x) =>
+                x.wallet?.movements.some((m) => m.reference === c.reference) ||
                 x.paidPackage?.reference === c.reference ||
                 x.settlements?.some((r) => r.reference === c.reference),
             ),
@@ -600,6 +727,28 @@ export function apply(
             c.items.length || c.parcel || c.packing,
             "ไม่มีรายการ / Empty basket",
           );
+          ensure(!b.sales.some((r) => r.id === id));
+          if (c.parcel && b.wallet?.enabled) {
+            const tariff = walletRate(b, c.parcel.carrier, c.parcel.weight);
+            ensure(
+              tariff?.cost &&
+                tariff.sell === c.creditCharge &&
+                tariff.sell === c.parcel.cost,
+              "ตรวจราคาสมาชิก / Check wallet price",
+            );
+            ensure(
+              walletBalance(b) >= tariff.sell,
+              "เครดิตไม่พอ / Insufficient credit",
+            );
+            b.wallet.movements.unshift({
+              id,
+              at,
+              kind: "charge",
+              delta: -tariff.sell,
+              receipt: id,
+              providerCost: tariff.cost,
+            });
+          } else ensure(c.creditCharge === undefined);
           const calc = calculate(b, c);
           ensure(c.tender >= calc.total, "เงินสดไม่พอ / Insufficient cash");
           if (c.parcel?.tracking) checkTracking(b, c.parcel.tracking);
@@ -609,15 +758,16 @@ export function apply(
             p.qty -= line.qty;
           }
           const bp = sharesOf(b).system;
-          const share = c.parcel
-            ? {
-                bp,
-                amount: shareAmount(
-                  c.parcel.fee - c.parcel.cost - c.discount,
+          const share =
+            c.parcel && !c.creditCharge
+              ? {
                   bp,
-                ),
-              }
-            : undefined;
+                  amount: shareAmount(
+                    c.parcel.fee - c.parcel.cost - c.discount,
+                    bp,
+                  ),
+                }
+              : undefined;
           b.sales.unshift({ ...c, ...calc, id, at, shift: shift.id, share });
           break;
         }
@@ -628,6 +778,28 @@ export function apply(
             const product = b.products.find((p) => p.sku === item.sku);
             ensure(product && product.qty + item.qty <= 1000000);
             product.qty += item.qty;
+          }
+          if (receipt.creditCharge) {
+            const w = b.wallet;
+            const charge = w?.movements.find(
+              (m) => m.receipt === c.id && m.kind === "charge",
+            );
+            ensure(
+              w &&
+                charge?.providerCost &&
+                -charge.delta === receipt.creditCharge &&
+                !w.movements.some(
+                  (m) => m.kind === "refund" && m.receipt === c.id,
+                ),
+            );
+            w.movements.unshift({
+              id,
+              at,
+              kind: "refund",
+              delta: -charge.delta,
+              receipt: c.id,
+              providerCost: -charge.providerCost,
+            });
           }
           receipt.voided = { at, by: user, reason: c.reason };
           break;

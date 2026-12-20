@@ -278,3 +278,79 @@ test("Stuek sample: nine cases, correct markup, partner export and no remote pri
   await expect(p.locator(".stuek-row")).toContainText("90110");
   expect(traffic).toEqual([]);
 });
+
+test("postcode results are offline and clear when sender postcode changes", async ({
+  page: p,
+}) => {
+  await p.setViewportSize({ width: 360, height: 830 });
+  const outbound: string[] = [];
+  p.on("request", (r) => outbound.push(r.url()));
+  await button(p, "New parcel").click();
+  await button(p, "Open shift").click();
+  const s = p.getByLabel("Sender postcode", { exact: true }),
+    r = p.getByLabel("Recipient postcode", { exact: true });
+  await s.fill("๓๑๑๕๐");
+  await expect(p.locator(".area-list button")).toHaveCount(16);
+  await button(p, "ต.สตึก อ.สตึก จ.บุรีรัมย์").click();
+  await fill(p, "senderAddress", "18/1");
+  await fill(p, "address", "20 ทดสอบ 10400");
+  await expect(r).toHaveValue("10400");
+  await button(p, "แขวงถนนพญาไท เขตราชเทวี กรุงเทพมหานคร").click();
+  await expect(p.locator("[name=senderAddressFull]")).toHaveValue(
+    "18/1 ต.สตึก อ.สตึก จ.บุรีรัมย์ 31150",
+  );
+  await expect(p.locator("[name=addressFull]")).toHaveValue(
+    "20 ทดสอบ แขวงถนนพญาไท เขตราชเทวี กรุงเทพมหานคร 10400",
+  );
+  await s.fill("99999");
+  await expect(p.locator("[name=senderAddressFull]")).toHaveValue("");
+  await expect(p.getByText("Unknown postcode. Please check it.")).toBeVisible();
+  await expect(p.locator("[name=addressFull]")).toHaveValue(/10400/);
+  expect(
+    await p.evaluate(() => document.documentElement.scrollWidth),
+  ).toBeLessThanOrEqual(360);
+  expect(outbound).toEqual([]);
+});
+test("demo member wallet from first credit to receipt and one refund on mobile", async ({
+  page: p,
+}) => {
+  await p.setViewportSize({ width: 390, height: 844 });
+  await button(p, "Menu").click();
+  await button(p, "Member wallet").click();
+  await button(p, "Start with ฿100 test credit").click();
+  await expect(p.locator(".wallet-balance")).toContainText("฿100");
+  expect(
+    await p.evaluate(() => document.documentElement.scrollWidth),
+  ).toBeLessThanOrEqual(390);
+  await button(p, "Go to checkout").click();
+  await button(p, "Open shift").click();
+  p.once("dialog", (d) => d.accept());
+  await button(p, "Fill sample parcel").click();
+  await expect(p.locator("[name=senderAddressFull]")).toHaveValue(/สตึก.*31150/);
+  await expect(p.locator("[name=addressFull]")).toHaveValue(/วัดเกต.*50000/);
+  await expect(p.locator(".basket")).toContainText("฿77");
+  await fill(p, "weight", "3.1");
+  await expect(button(p, "Confirm sale")).toBeDisabled();
+  await fill(p, "weight", "1");
+  await button(p, "Confirm sale").click();
+  await expect(p.locator(".pos-credit")).toContainText("฿77");
+  await expect(p.getByLabel("Sender postcode", { exact: true })).toHaveValue(
+    "",
+  );
+  await p
+    .locator(".card")
+    .first()
+    .getByRole("button", { name: "Receipt" })
+    .click();
+  await p.getByLabel("mm").selectOption("100");
+  await expect(p.locator("article")).toContainText("สตึก");
+  await expect(p.locator("article")).toContainText("50000");
+  await p.getByText("Void this receipt").click();
+  await fill(p, "reason", "QA");
+  p.once("dialog", (d) => d.accept());
+  await button(p, "Confirm void").click();
+  await expect(p.locator(".pos-credit")).toContainText("฿100");
+  await p.locator(".pos-credit button").click();
+  await expect(p.getByTestId("shipping-profit")).toHaveText("฿0");
+  await expect(p.getByText(/Reversal ·/)).toBeVisible();
+});

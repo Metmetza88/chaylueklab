@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ArrowRight, Download, Scale } from "lucide-react";
 import type { SandboxPrice } from "./carriers";
+import { PostalLookup } from "./area-picker";
 import { localStore } from "./install";
 import { active } from "./domain";
 import {
@@ -34,7 +35,7 @@ function sample(index: number, markup: number | undefined): SandboxPrice[] {
 }
 
 export function Stuek() {
-  const { b, t, admin, quote, save } = useShop();
+  const { b, t, admin, quote, save, go } = useShop();
   const [destination, setDestination] = useState("0");
   const [weight, setWeight] = useState("1");
   const [rows, update] = useState<Result[]>([]);
@@ -129,6 +130,12 @@ export function Stuek() {
   }
   return (
     <div className="stuek">
+      <PostalLookup />
+      <div className="flex pos-credit">
+        <button onClick={() => go("wallet")}>
+          {t("เปิดกระเป๋าเครดิต", "Open wallet")}
+        </button>
+      </div>
       <Card
         title={t("สตึก บุรีรัมย์ 31150", "Stuek, Buriram 31150")}
         extra={

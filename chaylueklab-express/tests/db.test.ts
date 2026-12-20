@@ -1,6 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { walletBalance } from "../src/wallet";
+import { seed } from "../src/demo";
 import { PGlite } from "@electric-sql/pglite";
 import { identify, project, run, throttle, type Query } from "../server/store";
 import type { Command } from "../src/domain";
@@ -60,7 +62,10 @@ test("PostgreSQL RLS, atomic approvals, idempotency, roles, license suspension, 
       ...spec,
     });
     assert.equal((await cmd(customer, "BB")).grants[0].role, "Owner");
-    assert.equal((await cmd(customer, "BB")).branches[0].sandboxMarkup, undefined);
+    assert.equal(
+      (await cmd(customer, "BB")).branches[0].sandboxMarkup,
+      undefined,
+    );
     assert.equal((await cmd(staff, "AA")).branches.length, 1);
     await cmd(admin, "AA", {
       kind: "packagePaid",
@@ -153,6 +158,40 @@ test("PostgreSQL RLS, atomic approvals, idempotency, roles, license suspension, 
       cmd(staff, "AA", { ...sale, tender: 300 }, key),
       /Duplicate key/,
     );
+    // Both the receipt and the wallet movement must survive a retry together.
+    await cmd(admin, "AA", {
+      kind: "walletTopup",
+      reference: "QA-CREDIT",
+      amount: 3000,
+      initialRates: [
+        { carrier: "J&T Express", maxGrams: 3000, cost: 2000, sell: 2300 },
+      ],
+    });
+    const creditSale = {
+      ...sale,
+      creditCharge: 2300,
+      tender: 6000,
+      parcel: {
+        ...seed().branches[0].sales[0].parcel!,
+        carrier: "J&T Express" as const,
+        tracking: "",
+        fee: 3500,
+        cost: 2300,
+      },
+    };
+    const receipt = crypto.randomUUID();
+    await cmd(staff, "AA", creditSale, receipt);
+    const again = await cmd(staff, "AA", creditSale, receipt);
+    assert.equal(walletBalance(again.branches[0]), 700);
+    assert.equal(
+      project(again, staff).branches[0].wallet!.movements[0].providerCost,
+      undefined,
+    );
+    await assert.rejects(cmd(staff, "AA", creditSale));
+    assert.equal((await cmd(staff, "AA")).branches[0].sales.length, 2);
+    await cmd(admin, "AA", { kind: "void", id: receipt, reason: "QA" });
+    assert.equal(walletBalance((await cmd(staff, "AA")).branches[0]), 3000);
+    assert.equal((await cmd(customer, "BB")).branches[0].wallet, undefined);
     await cmd(admin, "AA", {
       kind: "license",
       ...spec,

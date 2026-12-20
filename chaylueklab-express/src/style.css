@@ -1091,3 +1091,34 @@ details {
  .stuek-grid > div { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px }
  .stuek-grid strong { font-size: 17px }
 }
+
+.postal {grid-column:1/-1; min-width:0}
+.postal .fields {margin:0;grid-template-columns:minmax(0,2fr) minmax(150px,1fr)}
+.postal .fields label:only-child {grid-column:1/-1}
+.postal input {font-size:16px}
+.area-box {padding:12px; border:1px solid var(--line); border-radius:12px; background:var(--bg); margin:0 0 12px}
+.area-box strong {display:flex;align-items:center;gap:5px}
+.area-box svg {flex-shrink:0;color:var(--blue)}
+.area-box>input {margin-top:9px}
+.area-list {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));max-height:236px;overflow:auto;gap:6px;margin-top:10px}
+.area-list button {text-align:left; justify-content:flex-start;font-size:14px;white-space:normal;height:auto;min-height:44px}
+button.area-switch {margin-top:6px; background:transparent;border:0;min-height:36px;padding:3px;color:var(--blue);font-size:14px}
+.area-preview {overflow-wrap:anywhere}
+.contact-block+.contact-block {padding-top:12px;border-top:1px solid var(--line)}
+@media(max-width:610px){.postal .fields {grid-template-columns:1fr; gap:0}}
+
+.wallet-page {max-width:970px;overflow-wrap:anywhere}
+.wallet-balance {display:grid;gap:5px;background:#123475;color:white;border-radius:17px;padding:21px}
+.wallet-balance span {display:flex;align-items:center;gap:8px}
+.wallet-balance strong {font-size:34px;line-height:1.25}
+.wallet-balance button {justify-self:start;margin-top:10px;background:#fff;color:#143a89}
+.wallet-stats {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(138px,100%),1fr));gap:9px}
+.wallet-stats>div {padding:10px;background:var(--bg);border-radius:11px}
+.wallet-stats b {font-size:21px;display:block}
+.wallet-stats>div:last-child {background:#d2f7eb;color:#006344}
+.wallet-page details {margin-top:14px}
+.wallet-page input,.wallet-page select {font-size:16px;min-width:0;width:100%}
+.wallet-page .fields>* {min-width:0}
+.wallet-page .line>span {max-width:100%}
+.wallet-page .card {margin-top:15px}
+.pos-credit {margin:12px 0} .fields output {font-size:20px;color:var(--ink);font-weight:700}

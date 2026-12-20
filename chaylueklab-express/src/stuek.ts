@@ -13,7 +13,7 @@ export const destinations = [
     postcode: "10400",
   },
   {
-    district: "ศรีภูมิ",
+    district: "วัดเกต",
     state: "เมืองเชียงใหม่",
     province: "เชียงใหม่",
     postcode: "50000",

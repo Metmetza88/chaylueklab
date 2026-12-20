@@ -155,6 +155,26 @@ export function project(s: Store, user: string) {
       (g) => g.branch === b.code && g.user === user,
     )?.role;
     // Provider costs and the spread are private to the platform.
+    if (b.wallet) {
+      const canReview =
+        role === "Owner" || role === "Manager" || role === "Accountant";
+      b.wallet.rates = b.wallet.rates.map(({ carrier, maxGrams, sell }) => ({
+        carrier,
+        maxGrams,
+        sell,
+      }));
+      b.wallet.movements = b.wallet.movements.map(
+        ({ id, at, kind, delta, receipt, reference }) => ({
+          id,
+          at,
+          kind,
+          delta,
+          receipt,
+          ...(canReview && reference ? { reference } : {}),
+        }),
+      );
+      if (!canReview) b.wallet.requests = [];
+    }
     delete b.sandboxMarkup;
     delete b.sandboxJobs;
     delete b.sandboxAccess;

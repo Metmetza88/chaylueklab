@@ -7,6 +7,7 @@ import {
   Package,
   Boxes,
   Wallet,
+  CreditCard,
   HandCoins,
   ChartNoAxesCombined,
   Store as Shop,
@@ -52,6 +53,7 @@ import {
   Services,
   Assistant,
 } from "./business";
+import { CreditWallet } from "./wallet-view";
 import { Stuek } from "./stuek-view";
 import { Fees } from "./fees";
 import "./style.css";
@@ -122,7 +124,13 @@ function App() {
   const [s, update] = useState(load),
     [code, selectCode] = useState(""),
     [page, navigate] = useState<Page>(
-      demo && location.hash === "#stuek" ? "stuek" : "dashboard",
+      demo && location.hash === "#wallet"
+        ? "wallet"
+        : demo && location.hash === "#pos"
+          ? "pos"
+          : demo && location.hash === "#stuek"
+            ? "stuek"
+            : "dashboard",
     ),
     [paper, preview] = useState<Receipt | Order>(),
     [user, login] = useState(demo ? demoUser : ""),
@@ -338,6 +346,7 @@ function App() {
           t("ขายหน้าร้าน POS", "Point of sale"),
           staff && till,
         ],
+        ["wallet", CreditCard, t("เครดิตร้านสมาชิก", "Member wallet"), staff],
         ["stuek", Scale, t("เทียบราคาจากสตึก", "Stuek rates"), staff && till],
         ["parcels", Package, t("จัดการพัสดุ", "Parcels"), staff],
         ["stock", Boxes, t("สินค้าและสต๊อก", "Inventory"), staff],
@@ -713,8 +722,17 @@ function App() {
               key={JSON.stringify([branch, role, view, tick])}
             >
               {view === "dashboard" && <Dashboard />}
+              {view === "wallet" && <CreditWallet />}
               {view === "stuek" && (
-                <Stuek key={JSON.stringify([b.code, b.revision, b.sandboxAccess, b.sandboxMarkup, admin])} />
+                <Stuek
+                  key={JSON.stringify([
+                    b.code,
+                    b.revision,
+                    b.sandboxAccess,
+                    b.sandboxMarkup,
+                    admin,
+                  ])}
+                />
               )}
               {view === "reports" && <Dashboard report />}
               {view === "pos" && (
