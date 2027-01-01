@@ -1,0 +1,40 @@
+const glyphs = {
+  layout: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/>',
+  box: '<path d="M21 8.5v7a2 2 0 0 1-1 1.7l-7 4a2 2 0 0 1-2 0l-7-4a2 2 0 0 1-1-1.7v-7a2 2 0 0 1 1-1.7l7-4a2 2 0 0 1 2 0l7 4a2 2 0 0 1 1 1.7Z"/><path d="m3.3 7.7 8.7 5 8.7-5M12 22v-9.3M7.5 4.8l9 5.1"/>',
+  boxes: '<rect x="2" y="12" width="9" height="9" rx="1"/><rect x="13" y="12" width="9" height="9" rx="1"/><rect x="7.5" y="2" width="9" height="9" rx="1"/><path d="M6.5 12v3M17.5 12v3M12 2v3"/>',
+  users: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2m20 0v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/><circle cx="9" cy="7" r="4"/>',
+  chart: '<path d="M3 3v18h18M8 16v-4m5 4V8m5 8V5"/>',
+  settings: '<path d="M12 2h0a2 2 0 0 1 2 2v.3a2 2 0 0 0 1 1.7l.4.2a2 2 0 0 0 2 0l.3-.2a2 2 0 0 1 2.7.7l.2.4a2 2 0 0 1-.7 2.7l-.3.2a2 2 0 0 0-1 1.7v.5a2 2 0 0 0 1 1.7l.3.2a2 2 0 0 1 .7 2.7l-.2.4a2 2 0 0 1-2.7.7l-.3-.2a2 2 0 0 0-2 0l-.4.2a2 2 0 0 0-1 1.7v.3a2 2 0 0 1-2 2h-.4a2 2 0 0 1-2-2v-.3a2 2 0 0 0-1-1.7l-.4-.2a2 2 0 0 0-2 0l-.3.2a2 2 0 0 1-2.7-.7l-.2-.4a2 2 0 0 1 .7-2.7l.3-.2a2 2 0 0 0 1-1.7v-.5a2 2 0 0 0-1-1.7l-.3-.2a2 2 0 0 1-.7-2.7l.2-.4a2 2 0 0 1 2.7-.7l.3.2a2 2 0 0 0 2 0l.4-.2a2 2 0 0 0 1-1.7V4a2 2 0 0 1 2-2h.4Z"/><circle cx="12" cy="12" r="3"/>',
+  arrowUpRight: '<path d="M7 17 17 7M7 7h10v10"/>',
+  arrowRight: '<path d="M5 12h14m-6-6 6 6-6 6"/>',
+  truck: '<path d="M1 5h14v12H1zM15 9h4l3 3v5h-7"/><circle cx="5.5" cy="17.5" r="2.5" fill="var(--icon-bg, white)"/><circle cx="18.5" cy="17.5" r="2.5" fill="var(--icon-bg, white)"/>',
+  calendar: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/>',
+  wallet: '<path d="M20 8V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h13a2 2 0 0 0 2-2v-2M3 8h18v8h-6a4 4 0 0 1 0-8m1 4h.01"/>',
+  layers: '<path d="m12 2 10 5-10 5L2 7l10-5ZM2 12l10 5 10-5M2 17l10 5 10-5"/>',
+  search: '<circle cx="11" cy="11" r="7"/><path d="m16 16 4 4"/>',
+  check: '<path d="m5 12 4 4L19 6"/>',
+  x: '<path d="m6 6 12 12M6 18 18 6"/>',
+  filter: '<path d="M4 7h16M7 12h10m-7 5h4"/>',
+  printer: '<path d="M6 9V3h12v6M6 18H3V9h18v9h-3"/><path d="M6 14h12v7H6zm1-2h.01"/>',
+  file: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Zm0 0v6h6M8 13h8m-8 4h6"/>',
+  external: '<path d="M13 5h6v6m0-6-9 9m8-2v6a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h6"/>',
+  chevronDown: '<path d="m6 9 6 6 6-6"/>',
+  clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  more: '<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>',
+  circleHelp: '<circle cx="12" cy="12" r="9"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 2.5-3 4m.1 3h.01"/>',
+  building: '<path d="M4 21h16M6 21V4l12 2v15M9 8h1m4 0h1m-6 4h1m4 0h1m-5 9v-5h4v5"/>',
+  receipt: '<path d="M5 3l2 1.5L9 3l3 1.5L15 3l2 1.5L19 3v18l-2-1.5-2 1.5-3-1.5L9 21l-2-1.5L5 21V3Z"/><path d="M9 9h6m-6 4h6m-6 4h4"/>',
+  shield: '<path d="M12 22s7-3 7-9V5l-7-3-7 3v8c0 6 7 9 7 9Z"/><path d="m9 12 2 2 4-4"/>',
+  percent: '<path d="M5 19 19 5"/><circle cx="7" cy="7" r="2.5"/><circle cx="17" cy="17" r="2.5"/>',
+  download: '<path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  menu: '<path d="M4 6h16M4 12h16M4 18h16"/>',
+  logout: '<path d="M10 17l5-5-5-5m5 5H3m9-9h7a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-7"/>',
+  refresh: '<path d="M20 11a8 8 0 1 0-2.3 6M20 5v6h-6"/>',
+  trend: '<path d="m3 17 6-6 4 4 8-8m-5 0h5v5"/>',
+  lock: '<rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 1 1 8 0v3m-4 4v3"/>'
+};
+
+export function icon(name, size = 20) {
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${glyphs[name] || glyphs.box}</svg>`;
+}

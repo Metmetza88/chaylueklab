@@ -1,0 +1,561 @@
+.express-view {
+  display: grid;
+  gap: 24px;
+  min-width: 0;
+  color: #15253f;
+}
+
+.express-view h1,
+.express-view h2,
+.express-view p,
+.express-dialog h2,
+.express-dialog p {
+  margin: 0;
+}
+
+.express-view-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+}
+
+.express-view-header h1 {
+  font-size: clamp(25px, 3vw, 34px);
+  font-weight: 750;
+  letter-spacing: -.035em;
+}
+
+.express-view-header p,
+.express-panel-header p,
+.express-package-card p,
+.express-dialog-header p {
+  margin-top: 3px;
+  color: #61708a;
+  font-size: 14px;
+}
+
+.express-view-header .btn {
+  flex-shrink: 0;
+}
+
+.express-summary-grid,
+.express-package-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.express-summary-card,
+.express-package-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  min-width: 0;
+  padding: 18px;
+}
+
+.express-summary-card p {
+  margin-bottom: 4px;
+  color: #61708a;
+  font-size: 13px;
+}
+
+.express-summary-card strong {
+  font-size: clamp(20px, 2.2vw, 27px);
+  letter-spacing: -.035em;
+  overflow-wrap: anywhere;
+}
+
+.express-summary-icon {
+  display: inline-grid;
+  flex: 0 0 39px;
+  width: 39px;
+  height: 39px;
+  place-items: center;
+  border-radius: 10px;
+  background: #eaf1ff;
+  color: #2764ed;
+}
+
+.express-summary-handed {
+  background: #fff4df;
+  color: #945c12;
+}
+
+.express-summary-delivered {
+  background: #e7f8f0;
+  color: #158453;
+}
+
+.express-summary-cancelled {
+  background: #feeced;
+  color: #b24650;
+}
+
+.express-package-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.express-package-card {
+  align-items: flex-start;
+}
+
+.express-package-card h2,
+.express-panel-header h2 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.express-package-price {
+  margin-left: auto;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.express-package-price small,
+.express-table td small {
+  display: block;
+  color: #61708a;
+  font-size: 12px;
+}
+
+.express-package-price strong {
+  color: #2459c6;
+  font-size: 18px;
+}
+
+.express-table-card {
+  min-width: 0;
+  overflow: hidden;
+}
+
+.express-panel-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  padding: 19px 21px;
+}
+
+.express-panel-header p {
+  font-size: 13px;
+}
+
+.express-filters,
+.express-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.express-search,
+.express-filter select {
+  min-height: 39px;
+  border: 1px solid #dce4f0;
+  border-radius: 9px;
+  background: #fff;
+  color: #425470;
+  font: inherit;
+  font-size: 13px;
+}
+
+.express-search {
+  padding: 0 10px;
+}
+
+.express-search:focus-within,
+.express-filter select:focus-visible,
+.express-field input:focus-visible,
+.express-field select:focus-visible {
+  outline: 2px solid #7aa6ff;
+  outline-offset: 1px;
+}
+
+.express-search svg {
+  flex: 0 0 auto;
+}
+
+.express-search input {
+  width: min(20vw, 205px);
+  min-width: 118px;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: #15253f;
+  font: inherit;
+}
+
+.express-filter select {
+  padding: 0 8px;
+}
+
+.express-table-card .table-wrap {
+  overflow-x: auto;
+}
+
+.express-table {
+  width: 100%;
+  min-width: 610px;
+}
+
+.express-table th,
+.express-table td {
+  padding: 13px 15px;
+  text-align: left;
+  vertical-align: middle;
+}
+
+.express-table th:first-child,
+.express-table td:first-child {
+  padding-left: 21px;
+}
+
+.express-table th:last-child,
+.express-table td:last-child {
+  padding-right: 21px;
+}
+
+.express-table th {
+  white-space: nowrap;
+}
+
+.express-action-cell,
+.express-nowrap {
+  white-space: nowrap;
+}
+
+.express-table .express-action-cell {
+  text-align: right;
+}
+
+.express-action-cell .btn {
+  min-height: 33px;
+  padding: 5px 11px;
+  font-size: 12px;
+}
+
+.express-pill {
+  display: inline-block;
+  padding: 4px 9px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.express-pill-active {
+  background: #e7f8f0;
+  color: #16754b;
+}
+
+.express-pill-pending {
+  background: #fff4df;
+  color: #8b5410;
+}
+
+.express-empty {
+  display: grid;
+  gap: 8px;
+  justify-items: center;
+  padding: 30px 16px;
+  color: #61708a;
+}
+
+.express-empty p {
+  margin: 0;
+}
+
+.express-settings-card {
+  width: min(100%, 710px);
+}
+
+.express-settings-card .express-panel-header {
+  justify-content: flex-start;
+  border-bottom: 1px solid #e9eef6;
+}
+
+.express-settings-card form {
+  padding: 21px;
+}
+
+.express-fields {
+  display: grid;
+  gap: 17px;
+}
+
+.express-fields-grid,
+.express-definition-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.express-field {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.express-field small {
+  color: #61708a;
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.express-field input,
+.express-field select {
+  width: 100%;
+  min-height: 41px;
+  box-sizing: border-box;
+  padding: 9px 12px;
+  border: 1px solid #dce4f0;
+  border-radius: 8px;
+  background: #fff;
+  color: #15253f;
+  font: inherit;
+  font-weight: 450;
+}
+
+.express-field input::placeholder {
+  color: #76849b;
+}
+
+.express-input-unit {
+  position: relative;
+}
+
+.express-input-unit input {
+  padding-right: 52px;
+  appearance: textfield;
+}
+
+.express-input-unit input::-webkit-inner-spin-button,
+.express-input-unit input::-webkit-outer-spin-button {
+  appearance: none;
+  margin: 0;
+}
+
+.express-input-unit > span {
+  position: absolute;
+  right: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: #61708a;
+  pointer-events: none;
+}
+
+.express-form-note {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 11px 13px;
+  border-radius: 9px;
+  background: #edf3ff;
+  color: #254a87;
+  font-size: 13px;
+}
+
+.express-form-note svg {
+  flex-shrink: 0;
+}
+
+.express-form-error {
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: #fff0f0;
+  color: #9a3039;
+  font-size: 13px;
+}
+
+.express-dialog {
+  width: min(600px, calc(100% - 28px));
+  max-height: calc(100% - 28px);
+  box-sizing: border-box;
+  padding: 0;
+  border: 1px solid #dce4f0;
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 18px 60px #15253f33;
+  color: #15253f;
+}
+
+.express-dialog::backdrop {
+  background: #101c35a3;
+}
+
+.express-dialog-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 21px 24px 17px;
+  border-bottom: 1px solid #e9eef6;
+}
+
+.express-dialog-header h2 {
+  font-size: 22px;
+}
+
+.express-icon-button {
+  display: grid;
+  flex-shrink: 0;
+  width: 34px;
+  height: 34px;
+  place-items: center;
+  padding: 0;
+  border: 1px solid #e3e9f2;
+  border-radius: 8px;
+  background: #fff;
+  color: #425470;
+  cursor: pointer;
+}
+
+.express-icon-button:hover {
+  background: #f4f7fc;
+}
+
+.express-dialog-content {
+  padding: 20px 24px 24px;
+}
+
+.express-dialog-footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.express-dialog-content:not(form) .express-dialog-footer {
+  margin-top: 19px;
+}
+
+.express-definition-grid {
+  margin: 0;
+}
+
+.express-definition-grid > div {
+  min-width: 0;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: #f4f7fc;
+}
+
+.express-definition-grid dt {
+  color: #5d6d88;
+  font-size: 12px;
+}
+
+.express-definition-grid dd {
+  margin: 3px 0 0;
+  font-size: 14px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.express-checkbox {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 13px;
+}
+
+.express-checkbox input {
+  margin-top: 3px;
+  accent-color: #2764ed;
+}
+
+.express-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+#express-print {
+  display: none;
+}
+
+@media (max-width: 1150px) {
+  .express-summary-card,
+  .express-package-card {
+    gap: 10px;
+    padding: 15px;
+  }
+
+  .express-summary-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 720px) {
+  .express-view {
+    gap: 16px;
+  }
+
+  .express-view-header,
+  .express-panel-header:has(.express-filters) {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .express-package-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .express-panel-header {
+    padding: 16px;
+  }
+
+  .express-search input {
+    width: 100%;
+  }
+}
+
+@media (max-width: 460px) {
+  .express-fields-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .express-summary-grid {
+    gap: 9px;
+  }
+
+  .express-summary-card {
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .express-filters {
+    flex-wrap: wrap;
+  }
+}
+
+@media print {
+  body.express-printing > :not(#express-print) {
+    display: none !important;
+  }
+
+  .express-printing #express-print {
+    display: block;
+    max-width: 520px;
+    margin: 0 auto;
+    color: #111827;
+  }
+
+  #express-print h1 {
+    margin-bottom: 0;
+  }
+
+  #express-print .express-definition-grid > div {
+    padding: 6px 0;
+    background: transparent;
+  }
+}

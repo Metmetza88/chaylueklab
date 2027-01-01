@@ -24,3 +24,7 @@ verify_jwt = false
 # LINE Messaging webhook uses its own HMAC verification; scheduled dispatch uses a separate bearer secret.
 [functions.line-group-assistant]
 verify_jwt = false
+
+# Express validates its own HttpOnly session and checks every branch operation.
+[functions.express-network]
+verify_jwt = false
