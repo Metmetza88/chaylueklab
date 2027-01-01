@@ -1,0 +1,94 @@
+name: chaylueklab-express-store
+services:
+  db:
+    image: postgres:17-alpine@sha256:69bacad2d537e24ac7f3e54cf875c3f0c2e8a985a40db3f63d27ab777748cd67
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD: ${PG_ROOT:?}
+      POSTGRES_INITDB_ARGS: --auth-local=scram-sha-256
+      PG_AUTH: ${PG_AUTH:?}
+      PG_APP: ${PG_APP:?}
+    volumes:
+      - database:/var/lib/postgresql/data
+      - socket:/var/run/postgresql
+      - ./schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+      - ./init.sh:/docker-entrypoint-initdb.d/02-init.sh:ro
+      - ./dump.sh:/ops/dump.sh:ro
+      - ./restore-check.sh:/ops/restore-check.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres"]
+      interval: 2s
+      timeout: 3s
+      retries: 50
+    networks: [private]
+  auth:
+    image: supabase/gotrue:v2.199.0@sha256:85c8323c05854ba911a8b2968c513e7e1b4cf7ebf75a30124ae923e7127cf01f
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      GOTRUE_API_HOST: 0.0.0.0
+      GOTRUE_API_PORT: "9999"
+      GOTRUE_SITE_URL: http://127.0.0.1:4290
+      API_EXTERNAL_URL: http://127.0.0.1:4290/auth/v1
+      GOTRUE_DB_DRIVER: postgres
+      GOTRUE_DB_DATABASE_URL: postgres://local_auth:${PG_AUTH:?}@db:5432/postgres?sslmode=disable
+      GOTRUE_JWT_SECRET: ${AUTH_SIGNING:?}
+      GOTRUE_JWT_AUD: authenticated
+      GOTRUE_JWT_DEFAULT_GROUP_NAME: authenticated
+      GOTRUE_EXTERNAL_EMAIL_ENABLED: "true"
+      GOTRUE_MAILER_AUTOCONFIRM: "true"
+      GOTRUE_EXTERNAL_ANONYMOUS_USERS_ENABLED: "false"
+      GOTRUE_PASSWORD_MIN_LENGTH: "12"
+      GOTRUE_LOG_LEVEL: warn
+    networks: [private]
+  shop:
+    image: node:24-alpine@sha256:0b019592717d952c939500c73f855a8441f7b6d0b9ad4b4cdcaf086c7de477c4
+    restart: unless-stopped
+    user: node
+    stop_grace_period: 35s
+    working_dir: /app
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    depends_on:
+      db:
+        condition: service_healthy
+      auth:
+        condition: service_started
+    environment:
+      SHOP_ENABLED: "true"
+      EXPRESS_LOCAL_SOCKET: "1"
+      DATABASE_URL: postgres://express_api:${PG_APP:?}@localhost/postgres
+      SUPABASE_URL: http://127.0.0.1:4290
+      SUPABASE_PUBLISHABLE_KEY: store-local
+      ACTIVATION: ${ACTIVATION:?}
+    ports: ["127.0.0.1:4290:4290"]
+    networks: [private,front]
+    volumes:
+      - ./app:/app:ro
+      - ./private/quotes:/run/express-quotes:ro
+      - socket:/var/run/postgresql:ro
+    command: ["node","server.cjs"]
+    healthcheck:
+      test: ["CMD","node","-e","fetch('http://127.0.0.1:4290/ready').then(r=>process.exit(r.ok?0:1))"]
+      interval: 4s
+      timeout: 4s
+      retries: 20
+  archive:
+    profiles: [maintenance]
+    image: node:24-alpine@sha256:0b019592717d952c939500c73f855a8441f7b6d0b9ad4b4cdcaf086c7de477c4
+    network_mode: none
+    environment:
+      ARCHIVE_KEY: ${ARCHIVE_KEY:?}
+    volumes:
+      - ./archive.cjs:/archive.cjs:ro
+    entrypoint: ["node","/archive.cjs"]
+networks:
+  private:
+    internal: true
+  front: {}
+volumes:
+  database:
+  socket:

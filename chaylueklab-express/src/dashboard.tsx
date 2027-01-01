@@ -419,6 +419,8 @@ export function Dashboard({ report = false }: { report?: boolean }) {
               t("ยอดขายเดือนนี้", "Monthly sales"),
               summary(b, date.slice(0, 7)).revenue,
             ],
+            [t("ค่าระบบ", "System fees"), x.systemFee],
+            [t("กำไรหลังค่าระบบ", "Profit after fees"), x.profit - x.systemFee],
             [t("รายรับอื่น", "Other income"), x.income],
             [t("รายจ่าย", "Expenses"), x.expense],
             [t("คอมมิชชัน", "Commission"), x.commission],

@@ -1,5 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
+  "git": { "deploymentEnabled": { "feature/express-settlements-sandbox": false } },
   "framework": null,
   "installCommand": "",
   "buildCommand": "node --test tests/*.test.mjs && node scripts/build-public-site.mjs",

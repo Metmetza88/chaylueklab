@@ -6,13 +6,17 @@ import {
 } from "react";
 import { Inbox } from "lucide-react";
 import type { Store, Branch, Role, Command, Receipt, Order } from "./domain";
+export const counter = import.meta.env.VITE_COUNTER === "1";
 export const demo = import.meta.env.VITE_MODE !== "shop";
 export type Page =
   | "dashboard"
+  | "wallet"
+  | "stuek"
   | "pos"
   | "parcels"
   | "stock"
   | "finance"
+  | "fees"
   | "reports"
   | "branches"
   | "packages"
@@ -35,6 +39,11 @@ type Context = {
   go: (p: Page) => void;
   select: (code: string) => void;
   save: (c: Command) => Promise<string | undefined>;
+  invite?: (role: string) => Promise<string>;
+  shipment: (
+    data: Record<string, unknown>,
+  ) => Promise<import("./carriers").SandboxJob | { status: string } | Blob>;
+  refreshShop: () => Promise<void>;
   quote: (
     data: Record<string, unknown>,
   ) => Promise<import("./carriers").SandboxPrice[]>;

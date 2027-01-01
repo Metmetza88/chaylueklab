@@ -2,25 +2,28 @@
   "name": "CHAYLUEKLAB EXPRESS",
   "developer": "WORAMET AI LAB",
   "version": "0.1.0",
-  "branch": "feature/chaylueklab-express",
-  "applicationCommit": "a7936d9",
+  "branch": "feature/express-settlements-sandbox",
+  "applicationCommit": "9454b25",
   "workflowCommit": "b6a04f5",
   "tz": "Asia/Bangkok",
   "currency": "THB",
   "release": "pilot-review",
   "preview": {
     "target": "preview",
-    "deployment": "dpl_DvpFkhnwPcpFPTCmrGN7P6vzkSzs",
+    "deployment": "dpl_9iuLvEsx5k2kmeZn2DvrYtxTxXYE",
     "mode": "DEMO",
     "storage": "browser",
     "status": "READY",
     "project": "satuek-parcel-counter",
-    "verifiedFiles": 5
+    "http": 200
   },
   "tests": {
-    "local": 10,
-    "chromium": 11,
-    "existingPreviousRun": 124
+    "local": 13,
+    "chromium": 12,
+    "existingPreviousRun": 124,
+    "storeInstallLinux": true,
+    "restart": true,
+    "restoreCheck": true
   },
   "production": false,
   "databaseApplied": false,
@@ -29,5 +32,12 @@
   "pricing": "draft",
   "sellable": false,
   "sandboxPriceAdapter": "fixture-tested",
-  "staging": "blocked-configuration"
+  "staging": "isolated-local-verified; hosted-blocked",
+  "store": {
+    "platform": "Docker Compose v2",
+    "location": "loopback",
+    "windowsTested": false,
+    "publicSignup": false,
+    "hostedDatabaseApplied": false
+  }
 }

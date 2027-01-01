@@ -1,11 +1,14 @@
 import { createRoot } from "react-dom/client";
 import { useEffectEvent, useEffect, useRef, useState } from "react";
 import {
+  Scale,
   LayoutDashboard,
   ShoppingCart,
   Package,
   Boxes,
   Wallet,
+  CreditCard,
+  HandCoins,
   ChartNoAxesCombined,
   Store as Shop,
   Layers,
@@ -50,7 +53,11 @@ import {
   Services,
   Assistant,
 } from "./business";
+import { CreditWallet } from "./wallet-view";
+import { Stuek } from "./stuek-view";
+import { Fees } from "./fees";
 import "./style.css";
+import { Activation, localStore } from "./install";
 const dbKey = "chaylueklab.demo.v1";
 const auth =
   !demo &&
@@ -86,6 +93,24 @@ function Brand() {
 }
 function App() {
   const [signup, register] = useState(false);
+  const [first, firstRun] = useState(false);
+  useEffect(() => {
+    if (!localStore) return;
+    const controller = new AbortController();
+    fetch("/ready", { signal: controller.signal })
+      .then(async (r) => {
+        if (!r.ok) throw Error();
+        if ((await r.json()).installed === false) {
+          firstRun(true);
+          register(true);
+        }
+      })
+      .catch(() => {
+        if (!controller.signal.aborted)
+          error("ตรวจสอบการเชื่อมต่อฐานข้อมูล / Check database connection");
+      });
+    return () => controller.abort();
+  }, []);
   const [en, lang] = useState(false),
     [dark, theme] = useState(false),
     [open, menu] = useState(false),
@@ -98,7 +123,15 @@ function App() {
   }, []);
   const [s, update] = useState(load),
     [code, selectCode] = useState(""),
-    [page, navigate] = useState<Page>("dashboard"),
+    [page, navigate] = useState<Page>(
+      demo && location.hash === "#wallet"
+        ? "wallet"
+        : demo && location.hash === "#pos"
+          ? "pos"
+          : demo && location.hash === "#stuek"
+            ? "stuek"
+            : "dashboard",
+    ),
     [paper, preview] = useState<Receipt | Order>(),
     [user, login] = useState(demo ? demoUser : ""),
     [busy, loading] = useState(false),
@@ -201,7 +234,11 @@ function App() {
               r.status +
               ")",
       );
-    const result = (await r.json()) as T;
+    const result = (
+      r.headers.get("content-type") === "application/pdf"
+        ? await r.blob()
+        : await r.json()
+    ) as T;
     if (start !== generation.current || signal?.aborted)
       throw Error("Cancelled");
     return result;
@@ -309,6 +346,8 @@ function App() {
           t("ขายหน้าร้าน POS", "Point of sale"),
           staff && till,
         ],
+        ["wallet", CreditCard, t("เครดิตร้านสมาชิก", "Member wallet"), staff],
+        ["stuek", Scale, t("เทียบราคาจากสตึก", "Stuek rates"), staff && till],
         ["parcels", Package, t("จัดการพัสดุ", "Parcels"), staff],
         ["stock", Boxes, t("สินค้าและสต๊อก", "Inventory"), staff],
         ["finance", Wallet, t("การเงินและกะ", "Cash & shifts"), staff],
@@ -318,6 +357,12 @@ function App() {
     [
       t("จัดการธุรกิจ", "Business"),
       [
+        [
+          "fees",
+          HandCoins,
+          t("ค่าระบบและค่าแนะนำ", "Fees & referrals"),
+          staff && (admin || role === "Owner" || role === "Accountant"),
+        ],
         ["branches", Shop, t("สาขาและสิทธิ์", "Branches"), admin || staff],
         ["packages", Layers, t("แพ็กเกจแฟรนไชส์", "Franchise plans"), true],
         [
@@ -365,11 +410,22 @@ function App() {
   );
   if (!user)
     return (
-      <div className="login">
+      <div className={localStore ? "login storeLogin" : "login"}>
         <Brand />
         <section className="card">
           {account}
-          <h2>{t("เข้าสู่ระบบ", "Sign in")}</h2>
+          {localStore && (
+            <span className="pill">
+              {t("ระบบร้าน • บันทึกบนเครื่องนี้", "Store • Local database")}
+            </span>
+          )}
+          <h2>
+            {first
+              ? t("ตั้งค่าเจ้าของร้าน", "Set up your store")
+              : signup && localStore
+                ? t("ลงทะเบียนพนักงาน", "Staff registration")
+                : t("เข้าสู่ระบบ", "Sign in")}
+          </h2>
           {!auth ? (
             "Supabase configuration required"
           ) : (
@@ -378,7 +434,22 @@ function App() {
                 e.preventDefault();
                 const d = new FormData(e.currentTarget);
                 action(async () => {
-                  if (signup) {
+                  if (signup && localStore) {
+                    const result = await fetch("/store/enroll", {
+                      method: "POST",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify(Object.fromEntries(d)),
+                    });
+                    if (!result.ok)
+                      throw Error(
+                        t(
+                          "ตรวจรหัสเชิญ อีเมล และความยาวรหัสผ่าน",
+                          "Check code, email and password length",
+                        ),
+                      );
+                    firstRun(false);
+                    register(false);
+                  } else if (signup) {
                     const result = await auth.auth.signUp({
                       email: String(d.get("email")),
                       password: String(d.get("password")),
@@ -403,16 +474,27 @@ function App() {
                 });
               }}
             >
+              {localStore && signup && <Activation t={t} first={first} />}
               <Field name="email" mode="email" label="Email" />
               <Field name="password" mode="password" label="Password" />
               <button className="primary" disabled={busy}>
-                {signup
-                  ? t("สมัครบัญชีลูกค้า", "Register")
-                  : t("เข้าสู่ระบบ", "Sign in")}
+                {signup && localStore
+                  ? first
+                    ? t("สร้างร้านและเข้าสู่ระบบ", "Create store")
+                    : t("ยืนยันรหัสเชิญ", "Join branch")
+                  : signup
+                    ? t("สมัครบัญชีลูกค้า", "Register")
+                    : t("เข้าสู่ระบบ", "Sign in")}
               </button>
-              <button type="button" onClick={() => register(!signup)}>
-                {signup ? t("เข้าสู่ระบบ", "Sign in") : t("สมัครสมาชิก", "Sign up")}
-              </button>
+              {!first && (
+                <button type="button" onClick={() => register(!signup)}>
+                  {signup
+                    ? t("เข้าสู่ระบบ", "Sign in")
+                    : localStore
+                      ? t("ใช้รหัสเชิญ", "Redeem code")
+                      : t("สมัครสมาชิก", "Sign up")}
+                </button>
+              )}
             </form>
           )}
         </section>
@@ -434,6 +516,32 @@ function App() {
         go,
         select,
         save,
+        invite:
+          localStore && admin
+            ? async (role) => {
+                const token = (await auth?.auth.getSession())?.data.session
+                  ?.access_token;
+                const r = await fetch("/store/invite", {
+                  method: "POST",
+                  headers: {
+                    "Content-Type": "application/json",
+                    Authorization: "Bearer " + token,
+                  },
+                  body: JSON.stringify({ role, branch }),
+                });
+                if (!r.ok) throw Error();
+                return (await r.json()).token;
+              }
+            : undefined,
+        shipment: async (data) => {
+          const result = await request<
+            import("./carriers").SandboxJob | { status: string } | Blob
+          >({ shipment: { ...data, branch } });
+          return result;
+        },
+        refreshShop: async () => {
+          if (!demo) update(await request());
+        },
         quote: (data) =>
           request<import("./carriers").SandboxPrice[]>({
             sandboxPrices: { ...data, branch },
@@ -614,6 +722,18 @@ function App() {
               key={JSON.stringify([branch, role, view, tick])}
             >
               {view === "dashboard" && <Dashboard />}
+              {view === "wallet" && <CreditWallet />}
+              {view === "stuek" && (
+                <Stuek
+                  key={JSON.stringify([
+                    b.code,
+                    b.revision,
+                    b.sandboxAccess,
+                    b.sandboxMarkup,
+                    admin,
+                  ])}
+                />
+              )}
               {view === "reports" && <Dashboard report />}
               {view === "pos" && (
                 <Pos key={b?.shifts.find((x) => !x.end)?.id ?? "closed"} />
@@ -621,6 +741,7 @@ function App() {
               {view === "stock" && <Stock />}
               {view === "parcels" && <Parcels />}
               {view === "finance" && <Finance />}
+              {view === "fees" && <Fees />}
               {view === "branches" && <Branches />}
               {view === "packages" && <Plans />}
               {view === "orders" && <Orders />}

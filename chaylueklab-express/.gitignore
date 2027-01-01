@@ -4,3 +4,9 @@ playwright-report/
 .vercel/
 .env*
 !.env.example
+dist-local/
+dist-store/
+store/kit/private/
+*.clbackup
+
+dist-counter/

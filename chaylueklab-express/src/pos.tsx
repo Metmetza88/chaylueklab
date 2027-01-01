@@ -1,7 +1,9 @@
-import { useState } from "react";
+import { useState, useRef } from "react";
 import { ScanBarcode, ShoppingCart, Plus, Minus, Printer } from "lucide-react";
 import {
   canVoid,
+  shareAmount,
+  sharesOf,
   ratesFor,
   type Rate,
   calculate,
@@ -23,7 +25,11 @@ import {
   baht,
   Empty,
   demo,
+  counter,
 } from "./ui";
+import { CreditWallet } from "./wallet-view";
+import { walletBalance, walletRate } from "./wallet";
+import { AreaPicker } from "./area-picker";
 import { Sales } from "./dashboard";
 export function Shift() {
   const { b, t, save } = useShop();
@@ -60,7 +66,10 @@ export function Shift() {
   );
 }
 export function Pos() {
-  const { b, t, save, preview, s } = useShop();
+  const { b, t, save, preview, s, go } = useShop();
+  const [walletOpen, setWalletOpen] = useState(false);
+  const [carrier, setCarrier] = useState<string>(registry[0].name);
+  const [example, setExample] = useState(false);
   const [parcel, setParcel] = useState(true),
     [cart, setCart] = useState<Record<string, number>>({}),
     [bill, setBill] = useState({
@@ -83,6 +92,10 @@ export function Pos() {
     length: 0,
     divisor: 0,
   });
+  const auto = parcel && !!b.wallet?.enabled;
+  const balance = walletBalance(b);
+  const rate = auto ? walletRate(b, carrier, size.weight) : undefined;
+  const blocked = auto && (!rate || balance < rate.sell);
   const volume = size.width * size.length * size.height;
   const rates = ratesFor(
     b,
@@ -95,6 +108,7 @@ export function Pos() {
     }
     const carrier = form.elements.namedItem("carrier") as HTMLSelectElement;
     carrier.value = rate.carrier;
+    setCarrier(rate.carrier);
     chooseRate(rate);
     setBill({
       ...bill,
@@ -106,6 +120,7 @@ export function Pos() {
   }
   const [chosenRate, chooseRate] = useState<Rate>();
   const outdated =
+    !auto &&
     !!chosenRate &&
     !rates.some(
       (r) =>
@@ -141,15 +156,46 @@ export function Pos() {
     bill.packing -
     bill.discount;
   const costs =
-    (parcel ? bill.cost : 0) +
+    (auto ? (rate?.sell ?? 0) : parcel ? bill.cost : 0) +
     items.reduce(
       (sum, line) =>
         sum +
         line.qty * (b.products.find((p) => p.sku === line.sku)?.cost ?? 0),
       0,
     );
+  const systemFee =
+    parcel && !auto
+      ? shareAmount(bill.fee - bill.cost - bill.discount, sharesOf(b).system)
+      : 0;
   async function submit(d: FormData) {
-    if (outdated) return;
+    if (outdated || blocked) return;
+    if (
+      counter &&
+      parcel &&
+      (bill.fee <= 0 || total < costs) &&
+      !confirm(
+        "ยอดขายเป็นศูนย์หรือต่ำกว่าต้นทุน ตรวจสอบราคาก่อนยืนยันบิล " +
+          money(total) +
+          " อีกครั้ง",
+      )
+    )
+      return;
+    if (parcel) {
+      for (const name of ["senderAddress", "address"]) {
+        const full = get(d, name + "Full");
+        if (!full) {
+          setError(
+            t(
+              "ตรวจรหัสไปรษณีย์ เลือกตำบล และกรอกบ้านเลขที่ให้ครบ",
+              "Check postcode, area selection and house details.",
+            ),
+          );
+          return;
+        }
+        d.set(name, full);
+        d.delete(name + "Full");
+      }
+    }
     const p = parcel
       ? ({
           ...Object.fromEntries(d),
@@ -159,7 +205,7 @@ export function Pos() {
               Number(d.get(k)),
             ]),
           ),
-          cost: baht(d.get("cost")),
+          cost: rate?.sell ?? baht(d.get("cost")),
           cod: baht(d.get("cod")),
           fee: bill.fee,
         } as unknown as Party)
@@ -168,6 +214,7 @@ export function Pos() {
       kind: "sale",
       items,
       parcel: p,
+      ...(rate ? { creditCharge: rate.sell } : {}),
       discount: bill.discount,
       packing: bill.packing,
       tender: bill.tender,
@@ -182,7 +229,10 @@ export function Pos() {
     if (id) {
       setCart({});
       chooseRate(undefined);
+      setWalletOpen(false);
       setReceipt(id);
+      setCarrier(registry[0].name);
+      setExample(false);
       setBill({ packing: 0, fee: 0, cost: 0, discount: 0, tender: 0 });
       setError("");
       setScan("");
@@ -199,7 +249,15 @@ export function Pos() {
         min="0"
         step=".01"
         name={key}
-        defaultValue={key === "cost" ? undefined : "0"}
+        defaultValue={
+          key === "cost"
+            ? undefined
+            : example && key === "fee"
+              ? "35"
+              : example && key === "tender"
+                ? "40"
+                : "0"
+        }
         onInput={(e) =>
           setBill({ ...bill, [key]: baht(e.currentTarget.value) })
         }
@@ -208,6 +266,18 @@ export function Pos() {
   );
   return (
     <>
+      <div className="flex pos-credit">
+        <button
+          aria-expanded={walletOpen}
+          onClick={() => (shift ? setWalletOpen(!walletOpen) : go("wallet"))}
+        >
+          {t("เครดิตร้านสมาชิก", "Member wallet")} · {money(balance)}
+        </button>
+        {auto && (
+          <small>{t("หักอัตโนมัติเมื่อยืนยันบิล", "Auto-debit at checkout")}</small>
+        )}
+      </div>
+      {walletOpen && <CreditWallet back={() => setWalletOpen(false)} />}
       {!shift ? (
         <Shift />
       ) : (
@@ -238,7 +308,18 @@ export function Pos() {
               onClick={() => {
                 chooseRate(undefined);
                 setParcel(false);
-                setBill({ ...bill, fee: 0, cost: 0 });
+                setExample(false);
+                if (example) {
+                  setBill({
+                    fee: 0,
+                    cost: 0,
+                    packing: 0,
+                    tender: 0,
+                    discount: 0,
+                  });
+                }
+                setCarrier(registry[0].name);
+                if (!example) setBill({ ...bill, fee: 0, cost: 0 });
                 dimensions({
                   weight: 0,
                   width: 0,
@@ -250,9 +331,50 @@ export function Pos() {
             >
               {t("ขายสินค้าเท่านั้น", "Products only")}
             </button>
-            <span className="pill">Manual</span>
+            <span className="pill">
+              {auto ? t("ใช้เครดิต", "Credit") : t("บันทึกที่ร้าน", "Manual")}
+            </span>
+            {demo && auto && !example && (
+              <button
+                type="button"
+                onClick={() => {
+                  if (
+                    !confirm(
+                      t(
+                        "กรอกข้อมูลตัวอย่างแทนข้อมูลในบิลนี้?",
+                        "Replace this draft with a sample parcel?",
+                      ),
+                    )
+                  )
+                    return;
+                  setCart({});
+                  setError("");
+                  chooseRate(undefined);
+                  setScan("");
+                  setBill({
+                    fee: 3500,
+                    cost: 0,
+                    packing: 0,
+                    discount: 0,
+                    tender: 4000,
+                  });
+                  setCarrier(registry[0].name);
+                  dimensions({
+                    weight: 1,
+                    width: 15,
+                    height: 10,
+                    length: 20,
+                    divisor: 0,
+                  });
+                  setExample(true);
+                }}
+              >
+                {t("กรอกพัสดุตัวอย่าง", "Fill sample parcel")}
+              </button>
+            )}
           </div>
           <form
+            key={String(example) + receipt}
             onKeyDown={(e) => {
               if (e.key === "Enter" && e.target instanceof HTMLInputElement)
                 e.preventDefault();
@@ -269,9 +391,16 @@ export function Pos() {
                   <>
                     <Card title={t("ผู้ส่งและผู้รับ", "Sender & recipient")}>
                       {["sender", "receiver"].map((k, i) => (
-                        <div className="fields" key={k}>
+                        <div className="fields contact-block" key={k}>
                           <Field
                             name={k}
+                            value={
+                              example
+                                ? i
+                                  ? "ผู้รับทดสอบ"
+                                  : "ผู้ส่งทดสอบ"
+                                : undefined
+                            }
                             label={
                               i ? t("ชื่อผู้รับ", "Recipient") : t("ชื่อผู้ส่ง", "Sender")
                             }
@@ -282,12 +411,23 @@ export function Pos() {
                               type="tel"
                               required
                               name={i ? "phone" : "senderPhone"}
+                              defaultValue={example ? "0000000000" : undefined}
                               pattern="0[0-9]{8,9}"
                               placeholder="0XXXXXXXXX"
                             />
                           </label>
-                          <Field
-                            label={t("ที่อยู่และรหัสไปรษณีย์", "Address & postcode")}
+                          <AreaPicker
+                            key={receipt + "-" + k}
+                            initial={
+                              example
+                                ? i
+                                  ? "2 ต.วัดเกต อ.เมืองเชียงใหม่ จ.เชียงใหม่ 50000"
+                                  : "1 ต.สตึก อ.สตึก จ.บุรีรัมย์ 31150"
+                                : undefined
+                            }
+                            title={
+                              i ? t("ผู้รับ", "Recipient") : t("ผู้ส่ง", "Sender")
+                            }
                             name={i ? "address" : "senderAddress"}
                           />
                         </div>
@@ -298,11 +438,20 @@ export function Pos() {
                       extra={<ScanBarcode />}
                     >
                       <div className="fields">
-                        <Field
-                          name="carrier"
-                          options={registry.map((a) => a.name)}
-                          label={t("บริษัทขนส่ง", "Carrier")}
-                        />
+                        <label>
+                          {t("บริษัทขนส่ง", "Carrier")}
+                          <select
+                            name="carrier"
+                            onChange={(e) => {
+                              setCarrier(e.target.value);
+                              chooseRate(undefined);
+                            }}
+                          >
+                            {registry.map((a) => (
+                              <option key={a.name}>{a.name}</option>
+                            ))}
+                          </select>
+                        </label>
                         <Field
                           name="tracking"
                           optional
@@ -325,6 +474,9 @@ export function Pos() {
                               ][i]
                             }
                             <input
+                              defaultValue={
+                                example ? [1, 15, 20, 10][i] : undefined
+                              }
                               onChange={(e) =>
                                 dimensions({ ...size, [k]: +e.target.value })
                               }
@@ -358,10 +510,17 @@ export function Pos() {
                           kg
                         </p>
                       </div>
-                      {!demo && (
-                        <SandboxPrices key={JSON.stringify(size)} size={size} />
+                      {!demo && !counter && (
+                        <SandboxPrices
+                          key={JSON.stringify([
+                            size,
+                            b.revision,
+                            b.sandboxAccess,
+                          ])}
+                          size={size}
+                        />
                       )}
-                      {!!b.rates?.length && (
+                      {!auto && !!b.rates?.length && (
                         <div className="notice">
                           <b>
                             {t(
@@ -395,9 +554,51 @@ export function Pos() {
                           ))}
                         </div>
                       )}
+                      {counter &&
+                        auto &&
+                        rate &&
+                        rates
+                          .filter((r) => r.carrier === carrier)
+                          .map((r) => (
+                            <button
+                              type="button"
+                              className="rateChoice"
+                              key={r.carrier}
+                              onClick={(e) => {
+                                const form = e.currentTarget.form!;
+                                for (const key of [
+                                  "fee",
+                                  "packing",
+                                  "discount",
+                                ] as const) {
+                                  const el = form.elements.namedItem(
+                                    key,
+                                  ) as HTMLInputElement;
+                                  el.value = (r[key] / 100).toFixed(2);
+                                }
+                                setBill({
+                                  ...bill,
+                                  fee: r.fee,
+                                  packing: r.packing,
+                                  discount: r.discount,
+                                });
+                              }}
+                            >
+                              ใช้ราคาขายหน้าร้าน{" "}
+                              {money(r.fee + r.packing - r.discount)}{" "}
+                              รวมค่าแพ็กและส่วนลด
+                            </button>
+                          ))}
                       <div className="fields">
                         {input("fee", t("ค่าส่งที่เรียกเก็บ", "Shipping fee"))}
-                        {input("cost", t("ต้นทุนขนส่ง", "Shipping cost"))}
+                        {auto ? (
+                          <label>
+                            {t("หักเครดิตร้าน", "Wallet debit")}
+                            <output>{rate ? money(rate.sell) : "—"}</output>
+                          </label>
+                        ) : (
+                          input("cost", t("ต้นทุนขนส่ง", "Shipping cost"))
+                        )}
                         <Field
                           label="COD (THB)"
                           mode="cash"
@@ -424,7 +625,10 @@ export function Pos() {
                     value={scan}
                     onChange={(e) => setScan(e.target.value)}
                     onKeyDown={(e) => {
-                      if (e.key === "Enter") add(scan, 1);
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        add(scan, 1);
+                      }
                     }}
                   />
                   <div className="fields">
@@ -476,7 +680,89 @@ export function Pos() {
                   {t("กำไรขั้นต้น", "Gross profit")}
                   <b className="pill">{money(total - costs)}</b>
                 </div>
+                {auto && (
+                  <div className="notice">
+                    <b>
+                      {t("เครดิตก่อนหัก", "Credit before")} {money(balance)}
+                    </b>
+                    {!rate ? (
+                      <p role="status">
+                        {size.weight
+                          ? t(
+                              "ไม่พบเรตเครดิตสำหรับน้ำหนักหรือขนส่งนี้",
+                              "No wallet rate for this carrier and weight",
+                            )
+                          : t(
+                              "กรอกน้ำหนักเพื่อคำนวณค่าส่ง",
+                              "Enter actual weight to calculate the debit",
+                            )}
+                      </p>
+                    ) : (
+                      <>
+                        <div className="line">
+                          {t("หักค่าส่ง", "Wallet debit")}{" "}
+                          <b>{money(rate.sell)}</b>
+                        </div>
+                        {blocked ? (
+                          <p role="alert">
+                            {t("เครดิตไม่พอ ขาดอีก ", "Insufficient credit by ")}
+                            {money(rate.sell - balance)}
+                          </p>
+                        ) : (
+                          <div className="line">
+                            {t("เครดิตหลังหัก", "Remaining credit")}{" "}
+                            <strong>{money(balance - rate.sell)}</strong>
+                          </div>
+                        )}
+                      </>
+                    )}
+                    {blocked && rate && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setWalletOpen(true);
+                          window.scrollTo(0, 0);
+                        }}
+                      >
+                        {t("ตรวจยอดและเติมเครดิต", "Check wallet")}
+                      </button>
+                    )}
+                    <small>
+                      {t(
+                        "คิดตามน้ำหนักจริง ไม่รวม COD และค่าแพ็ก",
+                        "Actual weight only. No COD or packing debit.",
+                      )}
+                    </small>
+                  </div>
+                )}
+                {parcel && !auto && (!counter || sharesOf(b).system > 0) && (
+                  <>
+                    <div className="line">
+                      {t("ค่าระบบ", "System fee")} {sharesOf(b).system / 100}%{" "}
+                      <b>{money(systemFee)}</b>
+                    </div>
+                    <div className="line">
+                      {t("กำไรหลังค่าระบบ", "Profit after fee")}
+                      <b>{money(total - costs - systemFee)}</b>
+                    </div>
+                  </>
+                )}
                 {input("tender", t("รับเงินสด", "Cash received"))}
+                {counter && total > 0 && (
+                  <button
+                    type="button"
+                    className="cc-exact"
+                    onClick={(e) => {
+                      const received = e.currentTarget.form?.elements.namedItem(
+                        "tender",
+                      ) as HTMLInputElement;
+                      received.value = (total / 100).toFixed(2);
+                      setBill({ ...bill, tender: total });
+                    }}
+                  >
+                    รับพอดี {money(total)}
+                  </button>
+                )}
                 <p>
                   {t("เงินทอน", "Change")} ·{" "}
                   {money(Math.max(0, bill.tender - total))}
@@ -495,7 +781,9 @@ export function Pos() {
                 {error && <p role="alert">{error}</p>}
                 <button
                   className="primary"
-                  disabled={outdated || bill.tender < total || total < 0}
+                  disabled={
+                    blocked || outdated || bill.tender < total || total < 0
+                  }
                 >
                   {t("ยืนยันการขาย", "Confirm sale")}
                 </button>
@@ -660,6 +948,7 @@ export function Parcels() {
   );
   return (
     <>
+      {!demo && !counter && till && !!b.sandboxJobs?.length && <SandboxJobs />}
       <Card
         title={t("ค้นหาพัสดุในร้าน • บันทึกด้วยมือ", "Local records • manual only")}
         extra={<ScanBarcode />}
@@ -910,6 +1199,12 @@ export function Paper({
         {doc.kind === "sale" && manager && canVoid(b, doc) && (
           <details className="noPrint">
             <summary>{t("ยกเลิกบิลในกะนี้", "Void this receipt")}</summary>
+            {doc.creditCharge && (
+              <p>
+                {t("คืนเครดิตสาขาอัตโนมัติ ", "Automatic credit reversal ")}
+                {money(doc.creditCharge)}
+              </p>
+            )}
             <p>
               {t(
                 "คืนสินค้าเข้าสต๊อกและลดยอดเงินสด กรุณาคืนเงินสดให้ลูกค้าด้วยตนเอง",
@@ -970,7 +1265,10 @@ function SandboxPrices({
 }: {
   size: { weight: number; width: number; height: number; length: number };
 }) {
-  const { quote, t } = useShop();
+  const { quote, t, b, shipment, refreshShop, go, admin } = useShop();
+  const intent = useRef<{ id: string; input: Record<string, unknown> } | null>(
+    null,
+  );
   const [status, setStatus] = useState("");
   const [pending, loading] = useState(false);
   const [prices, setPrices] = useState<import("./carriers").SandboxPrice[]>([]);
@@ -987,12 +1285,15 @@ function SandboxPrices({
         ]),
       );
     try {
-      const rows = await quote({
+      const input = {
+        branch: b.code,
         ...size,
         from: area("from"),
         to: area("to"),
         cod: Number(route.cod || 0),
-      });
+      };
+      const rows = await quote(input);
+      intent.current = { id: crypto.randomUUID(), input };
       setPrices(rows);
       if (!rows.length) setStatus(t("ไม่พบราคาที่ใช้ได้", "No eligible rates"));
     } catch (e) {
@@ -1011,9 +1312,41 @@ function SandboxPrices({
       loading(false);
     }
   }
+  async function book(code: string, cost: number) {
+    if (
+      !intent.current ||
+      pending ||
+      !confirm("Sandbox · " + code + " · " + money(cost) + "?")
+    )
+      return;
+    loading(true);
+    const data = intent.current;
+    intent.current = null;
+    setPrices([]);
+    try {
+      await shipment({ action: "book", ...data, code, cost });
+      await refreshShop();
+      go("parcels");
+    } catch {
+      setStatus(
+        t(
+          "ยังไม่ยืนยันการจอง โปรดตรวจรายการ Sandbox ก่อนทำซ้ำ",
+          "Unconfirmed. Check Sandbox jobs before retrying.",
+        ),
+      );
+      await refreshShop().catch(() => {});
+    } finally {
+      loading(false);
+    }
+  }
   return (
     <details>
       <summary>SHIPPOP · Sandbox</summary>
+      {!b.sandboxAccess && (
+        <p>
+          {t("ยังไม่เปิด Sandbox สำหรับสาขานี้", "Not configured for this branch")}
+        </p>
+      )}
       <p>
         {t(
           "ใช้ข้อมูลพื้นที่ทดสอบเท่านั้น ไม่ส่งข้อมูลลูกค้า ราคาไม่ลงบิล",
@@ -1024,22 +1357,21 @@ function SandboxPrices({
         {["from", "to"].map((side) => (
           <div key={side}>
             <b>{side === "from" ? t("ต้นทาง", "From") : t("ปลายทาง", "To")}</b>
-            <div className="fields">
-              {["district", "state", "province", "postcode"].map((k, i) => (
-                <label key={k}>
-                  {t(["ตำบล", "อำเภอ", "จังหวัด", "รหัสไปรษณีย์"][i], k)}
-                  <input
-                    maxLength={80}
-                    value={route[side + k] ?? ""}
-                    onChange={(e) => {
-                      setPrices([]);
-                      setStatus("");
-                      setRoute({ ...route, [side + k]: e.target.value });
-                    }}
-                  />
-                </label>
-              ))}
-            </div>
+            <AreaPicker
+              title={side === "from" ? t("ต้นทาง", "From") : t("ปลายทาง", "To")}
+              onArea={(a) => {
+                setPrices([]);
+                setStatus("");
+                intent.current = null;
+                setRoute((prev) => ({
+                  ...prev,
+                  [side + "postcode"]: a.zipcode,
+                  [side + "district"]: a.subdistrict,
+                  [side + "state"]: a.district,
+                  [side + "province"]: a.province,
+                }));
+              }}
+            />
           </div>
         ))}
         <label>
@@ -1056,7 +1388,18 @@ function SandboxPrices({
         </label>
         <button
           type="button"
-          disabled={!size.weight || !size.width || !size.height || !size.length}
+          disabled={
+            !b.sandboxAccess ||
+            ["from", "to"].some((s) =>
+              ["district", "state", "province", "postcode"].some(
+                (k) => !route[s + k]?.trim(),
+              ),
+            ) ||
+            !size.weight ||
+            !size.width ||
+            !size.height ||
+            !size.length
+          }
           onClick={check}
         >
           {pending ? "…" : t("เช็กราคา Sandbox", "Check Sandbox prices")}
@@ -1065,10 +1408,144 @@ function SandboxPrices({
       <p role="status">{status}</p>
       {prices.map((x) => (
         <div className="line" key={x.code}>
-          {x.carrier} ({x.code}) · {money(x.shipping)} + COD {money(x.codFee)}{" "}
-          <b>{money(x.cost)}</b>
+          {x.carrier} ({x.code})
+          {admin && x.cost !== undefined && (
+            <span>
+              {t("ทุนรวม COD", "Cost incl. COD")} {money(x.cost)}
+            </span>
+          )}
+          <b>
+            {x.sell == null
+              ? t("ยังไม่ตั้งส่วนต่าง", "Markup not set")
+              : t("ราคาสมาชิก ", "Partner price ") + money(x.sell)}
+          </b>
+          {admin && x.cost !== undefined && b.sandboxAccess === "write" && (
+            <button
+              type="button"
+              disabled={pending}
+              onClick={() => book(x.code, x.cost!)}
+            >
+              {t("จองทดลอง", "Book test")}
+            </button>
+          )}
         </div>
       ))}
     </details>
+  );
+}
+
+function SandboxJobs() {
+  const { b, t, shipment, refreshShop } = useShop();
+  const [pending, setPending] = useState(false);
+  const [message, setMessage] = useState("");
+  const [time, setTime] = useState("");
+  const labels = {
+    booking: t("กำลังจอง", "Booking"),
+    booked: t("รอยืนยัน", "Booked"),
+    confirming: t("กำลังยืนยัน", "Confirming"),
+    confirmed: t("ยืนยันแล้ว", "Confirmed"),
+    collecting: t("กำลังเรียกรถ", "Requesting pickup"),
+    pickup: t("รับคำขอรถแล้ว", "Pickup accepted"),
+    review: t("ผลไม่ชัดเจน โปรดตรวจสอบ", "Check with provider"),
+  };
+  async function invoke(id: string, action: string) {
+    const write = action === "confirm" || action === "pickup";
+    if (
+      pending ||
+      (write &&
+        !confirm(t("ดำเนินการใน Sandbox เท่านั้น?", "Continue in Sandbox only?")))
+    )
+      return;
+    setPending(true);
+    setMessage("");
+    try {
+      const result = await shipment({ id, action, time });
+      if (result instanceof Blob) {
+        const link = document.createElement("a");
+        link.href = URL.createObjectURL(result);
+        link.download = "sandbox-100x150.pdf";
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+      } else if ("status" in result)
+        setMessage("Sandbox · " + id.slice(0, 8) + " · " + result.status);
+      if (write) await refreshShop();
+    } catch {
+      setMessage(
+        t(
+          "ไม่สามารถยืนยันผลได้ โปรดตรวจสอบก่อนทำซ้ำ",
+          "Result unavailable. Check before retrying.",
+        ),
+      );
+      await refreshShop().catch(() => {});
+    } finally {
+      setPending(false);
+    }
+  }
+  return (
+    <Card
+      title={t("SHIPPOP Sandbox • ห้ามใช้ส่งจริง", "SHIPPOP Sandbox • Do not ship")}
+    >
+      <p role="status">{message}</p>
+      <fieldset disabled={pending || !b.sandboxAccess}>
+        {b.sandboxJobs?.map((j) => (
+          <div key={j.id} className="line">
+            <div>
+              <b>
+                {j.code} · #{j.id.slice(0, 8)} · {labels[j.stage]}
+              </b>
+              <p>
+                {when(j.at)} · {money(j.cost)} · COD {money(j.cod * 100)}
+              </p>
+              {j.reference && <p>SHIPPOP {j.reference}</p>}
+              {j.tracking && <p>Sandbox Tracking · {j.tracking}</p>}
+              {j.pickup && (
+                <p>
+                  Pickup · {j.pickup} · Ticket {j.ticket}
+                </p>
+              )}
+            </div>
+            <div className="flex">
+              {j.stage === "booked" && b.sandboxAccess === "write" && (
+                <button onClick={() => invoke(j.id, "confirm")}>
+                  {t("ยืนยันจองทดลอง", "Confirm test")}
+                </button>
+              )}
+              {j.reference && (
+                <button onClick={() => invoke(j.id, "track")}>
+                  {t("ติดตาม", "Track")}
+                </button>
+              )}
+              {j.tracking && (
+                <button onClick={() => invoke(j.id, "label")}>
+                  PDF 100 × 150
+                </button>
+              )}
+              {j.stage === "confirmed" &&
+                b.sandboxAccess === "write" &&
+                ["FLE", "EMST"].includes(j.code) && (
+                  <>
+                    {j.code === "EMST" && (
+                      <label>
+                        {t("เวลานัดหมายในไทย", "Bangkok pickup time")}
+                        <input
+                          type="datetime-local"
+                          value={time}
+                          onChange={(e) => setTime(e.target.value)}
+                        />
+                      </label>
+                    )}
+                    <button
+                      disabled={j.code === "EMST" && !time}
+                      onClick={() => invoke(j.id, "pickup")}
+                    >
+                      {t("เรียกรถทดลอง", "Test pickup")}
+                    </button>
+                  </>
+                )}
+            </div>
+          </div>
+        ))}
+      </fieldset>
+    </Card>
   );
 }
